@@ -234,12 +234,12 @@ model DriveAccount {
   googleSub   String // Google's stable user id
   googleEmail String
 
-  refreshTokenEnc String
+  refreshTokenEnc String?
   scopes          String[]
   status          DriveAccountStatus @default(ACTIVE)
   rootFolderId    String? // DriveFolders folder from user Drives
   quotaTotal      BigInt?
-  quotaused       BigInt?
+  quotaUsed       BigInt?
   lastCheckedAt   DateTime?
 
   createdAt DateTime @default(now())

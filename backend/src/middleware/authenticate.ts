@@ -1,8 +1,8 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
-import { prisma } from "@/lib/prisma";
-import { ResponseHandler } from "@/common/utils/responseHandler";
 import { SESSION_COOKIE_NAME } from "@/common/constants/auth.constants";
 import { hashToken } from "@/common/utils/crypto";
+import { sendError } from "@/common/utils/responseHandler";
+import { prisma } from "@/lib/prisma";
 
 export async function authenticate(
   request: FastifyRequest,
@@ -12,7 +12,7 @@ export async function authenticate(
     const token = request.cookies[SESSION_COOKIE_NAME];
 
     if (!token) {
-      return ResponseHandler.sendError(reply, 401, "Authentication Required!!");
+      return sendError(reply, 401, "Authentication Required!!");
     }
 
     const tokenHash = hashToken(token);
@@ -22,8 +22,8 @@ export async function authenticate(
         tokenHash,
         revokedAt: null,
         expiresAt: {
-          gt: new Date()
-        }
+          gt: new Date(),
+        },
       },
       select: {
         id: true,
@@ -31,14 +31,14 @@ export async function authenticate(
           select: {
             id: true,
             email: true,
-            emailVerified: true
-          }
-        }
-      }
+            emailVerified: true,
+          },
+        },
+      },
     });
 
     if (!session) {
-      return ResponseHandler.sendError(reply, 401, "Session expired or revoked!!");
+      return sendError(reply, 401, "Session expired or revoked!!");
     }
 
     request.auth = {
@@ -48,7 +48,7 @@ export async function authenticate(
     };
   } catch (error: unknown) {
     request.log.error(error);
-    return ResponseHandler.sendError(
+    return sendError(
       reply,
       401,
       "Unauthorized. Invalid or expired access token",

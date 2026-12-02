@@ -1,5 +1,5 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
-import { ResponseHandler } from "@/common/utils/responseHandler";
+import { sendError, sendSuccess } from "@/common/utils/responseHandler";
 import { validateData } from "@/common/utils/validateData";
 import type { CreateApiKeyInput } from "./apiKey.types";
 import { createApiKeySchema, updateApiSchema } from "./apiKey.schema";
@@ -15,7 +15,7 @@ export async function createApiKey(
   const userId = request.auth?.id;
 
   if (!userId) {
-    return ResponseHandler.sendError(reply, 404, "USER_ID missing!!");
+    return sendError(reply, 401, "Unauthorized");
   }
 
   const data = validateData(createApiKeySchema, request.body, reply);
@@ -25,7 +25,7 @@ export async function createApiKey(
   try {
     const result = await apiKeyService.createApiKey(userId, data);
 
-    return ResponseHandler.sendSuccess(
+    return sendSuccess(
       reply,
       201,
       "Api Key created successfully!!",
@@ -35,21 +35,21 @@ export async function createApiKey(
     request.log.error(error);
     if (error instanceof Error) {
       if (error.message === "API_KEY_LIMIT_REACHED") {
-        return ResponseHandler.sendError(
+        return sendError(
           reply,
           409,
           "Maximum API key limit reached!!",
         );
       }
       if (error.message === "BUCKET_NOT_FOUND") {
-        return ResponseHandler.sendError(
+        return sendError(
           reply,
           404,
           "Selected Bucket not found!!",
         );
       }
     }
-    return ResponseHandler.sendError(
+    return sendError(
       reply,
       500,
       "Failed to create the API key!!",
@@ -61,7 +61,7 @@ export async function getApiKey(request: FastifyRequest, reply: FastifyReply) {
   const userId = request.auth?.id;
 
   if (!userId) {
-    return ResponseHandler.sendError(reply, 401, "Unauthorized");
+    return sendError(reply, 401, "Unauthorized");
   }
 
   try {
@@ -69,7 +69,7 @@ export async function getApiKey(request: FastifyRequest, reply: FastifyReply) {
 
     if (!result) return;
 
-    return ResponseHandler.sendSuccess(
+    return sendSuccess(
       reply,
       200,
       result.length ? "API keys fetched successfully!!" : "No API Keys found!!",
@@ -78,7 +78,7 @@ export async function getApiKey(request: FastifyRequest, reply: FastifyReply) {
   } catch (error: unknown) {
     request.log.error(error);
 
-    return ResponseHandler.sendError(
+    return sendError(
       reply,
       500,
       "Unable to process the request!!",
@@ -95,13 +95,13 @@ export async function rotateKey(
   const userId = request.auth?.id;
 
   if (!userId) {
-    return ResponseHandler.sendError(reply, 404, "USER_ID missing!!");
+    return sendError(reply, 404, "USER_ID missing!!");
   }
 
   const { id } = request.params;
 
   if (!id) {
-    return ResponseHandler.sendError(reply, 404, "API_ID missing!!");
+    return sendError(reply, 404, "API_ID missing!!");
   }
 
   try {
@@ -109,7 +109,7 @@ export async function rotateKey(
 
     if (!result) return;
 
-    return ResponseHandler.sendSuccess(
+    return sendSuccess(
       reply,
       200,
       "API Key revoked successfully!!",
@@ -120,7 +120,7 @@ export async function rotateKey(
 
     if (error instanceof Error) {
       if (error.message === "API_KEY_NOT_FOUND") {
-        return ResponseHandler.sendError(
+        return sendError(
           reply,
           404,
           "Request API Key not found!!",
@@ -128,7 +128,7 @@ export async function rotateKey(
       }
     }
 
-    return ResponseHandler.sendError(
+    return sendError(
       reply,
       500,
       "Unable to process the request!!",
@@ -145,19 +145,19 @@ export async function deleteAPIKey(
   const userId = request.auth?.id;
 
   if (!userId) {
-    return ResponseHandler.sendError(reply, 401, "Unauthorized");
+    return sendError(reply, 401, "Unauthorized");
   }
 
   const { id } = request.params;
 
   if (!id) {
-    return ResponseHandler.sendError(reply, 404, "API_ID missing!!");
+    return sendError(reply, 404, "API_ID missing!!");
   }
 
   try {
     await apiKeyService.deleteApiKey(userId, id);
 
-    return ResponseHandler.sendSuccess(
+    return sendSuccess(
       reply,
       204,
       "API Key deleted successfully!!",
@@ -167,12 +167,12 @@ export async function deleteAPIKey(
 
     if (error instanceof Error) {
       if (error.message === "API_KEY_NOT_FOUND") {
-        return ResponseHandler.sendError(reply, 404, "API key not found!!");
+        return sendError(reply, 404, "API key not found!!");
       }
     }
   }
 
-  return ResponseHandler.sendError(
+  return sendError(
     reply,
     500,
     "Unable to complete the request!!",
@@ -188,19 +188,19 @@ export async function getDetailedApiKeyInfo(
   const userId = request.auth?.id;
 
   if (!userId) {
-    return ResponseHandler.sendError(reply, 401, "Unauthorized");
+    return sendError(reply, 401, "Unauthorized");
   }
 
   const { id } = request.params;
 
   if (!id) {
-    return ResponseHandler.sendError(reply, 404, "API_ID missing");
+    return sendError(reply, 404, "API_ID missing");
   }
 
   try {
     const result = await apiKeyService.getDetailedApiInfo(userId, id);
 
-    return ResponseHandler.sendSuccess(
+    return sendSuccess(
       reply,
       200,
       "API Key information fetched successfully!!",
@@ -210,7 +210,7 @@ export async function getDetailedApiKeyInfo(
     request.log.error(error);
     if (error instanceof Error) {
       if (error.message === "API_KEY_NOT_FOUND") {
-        return ResponseHandler.sendError(
+        return sendError(
           reply,
           404,
           "Requested API KEY not found!!",
@@ -219,7 +219,7 @@ export async function getDetailedApiKeyInfo(
     }
   }
 
-  return ResponseHandler.sendError(
+  return sendError(
     reply,
     500,
     "Unable to process the request!!",
@@ -235,7 +235,7 @@ export async function updateApiKeySetting(
   const userId = request.auth?.id;
 
   if (!userId) {
-    return ResponseHandler.sendError(reply, 401, "Unauthorized");
+    return sendError(reply, 401, "Unauthorized");
   }
 
   const { id } = request.params;
@@ -249,7 +249,7 @@ export async function updateApiKeySetting(
 
     request.log.info({ apiKeyId: id }, "API key settings updated");
 
-    return ResponseHandler.sendSuccess(
+    return sendSuccess(
       reply,
       200,
       "API KEY setting updated successfully!!",
@@ -261,9 +261,9 @@ export async function updateApiKeySetting(
       "Failed to update API key settings",
     );
     if (error instanceof Error && error.message === "API_KEY_NOT_FOUND") {
-      return ResponseHandler.sendError(reply, 404, "API key not found");
+      return sendError(reply, 404, "API key not found");
     }
   }
 
-  return ResponseHandler.sendError(reply, 500, "Unable to process request!!");
+  return sendError(reply, 500, "Unable to process request!!");
 }

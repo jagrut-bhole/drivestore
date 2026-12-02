@@ -1,6 +1,6 @@
-import { z } from "zod";
+import type { z } from "zod";
 import type { FastifyReply } from "fastify";
-import { ResponseHandler } from "./responseHandler";
+import { sendValidationError } from "./responseHandler";
 import { ERROR_CODES } from "../errors/errorCode";
 
 export function validateData<T extends z.ZodType>(
@@ -11,7 +11,7 @@ export function validateData<T extends z.ZodType>(
   const validation = schema.safeParse(data);
 
   if (!validation.success) {
-    ResponseHandler.sendValidationError(reply, validation.error, ERROR_CODES.VALIDATION_ERROR);
+    sendValidationError(reply, validation.error, ERROR_CODES.VALIDATION_ERROR);
 
     return null;
   }

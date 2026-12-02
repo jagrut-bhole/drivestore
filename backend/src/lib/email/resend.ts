@@ -2,12 +2,7 @@ import { Resend } from "resend";
 import type { CreateEmailOptions } from "resend";
 import type { SendEmailParams } from "@/types/email.type";
 import {
-  getEmailChangeEmail,
-  getOTPEmail,
-  getPasswordChangeEmail,
   getWelcomeEmailHtml,
-  projectDeleteUpdate,
-  projectSettingChangeEmail,
 } from "./template";
 import { appConfig, resendMailConfig } from "@/config/app.config";
 

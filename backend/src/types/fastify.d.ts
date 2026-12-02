@@ -10,7 +10,7 @@ declare module "fastify" {
     auth: {
       id: string;
       email: string;
-      emailVerified: boolean
+      emailVerified: boolean;
     } | null;
   }
 }
