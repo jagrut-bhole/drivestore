@@ -8,9 +8,14 @@
     "dev": "bun run --watch src/server.ts",
     "build": "bun build src/server.ts --compile --minify --targetbun --outfile server",
     "seed": "bun run scripts/seed.ts",
-    "migrate": "bun run scripts/migrate.ts"
+    "migrate": "bun run scripts/migrate.ts",
+    "lint": "biome lint .",
+    "format": "biome format --write",
+    "check": "biome check .",
+    "check:fix": "biome check --write ."
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@types/bcrypt": "^6.0.0",
     "@types/bun": "latest",
     "@types/pg": "^8.23.1",

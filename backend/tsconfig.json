@@ -28,6 +28,6 @@
     "noPropertyAccessFromIndexSignature": false,
     "paths": {
       "@/*": ["./src/*"],
-    },
-  },
+    }
+  }
 }

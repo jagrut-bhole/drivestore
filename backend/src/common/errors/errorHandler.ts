@@ -2,18 +2,16 @@ import type { FastifyInstance } from "fastify";
 import { AppError } from "./AppError";
 import { ERROR_CODES } from "./errorCode";
 
-export function registerErrorHandler(
-  app: FastifyInstance
-) {
+export function registerErrorHandler(app: FastifyInstance) {
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof AppError) {
       return reply.status(error.statusCode).send({
         success: false,
         message: error.message,
         error: {
-          code: error.code
+          code: error.code,
         },
-        data: null
+        data: null,
       });
     }
 
@@ -23,9 +21,9 @@ export function registerErrorHandler(
       success: false,
       message: "Boom!! Its Internal Server Error",
       error: {
-        code: ERROR_CODES.INTERNAL_SERVER_ERROR
+        code: ERROR_CODES.INTERNAL_SERVER_ERROR,
       },
-      data: null
-    })
-  })
+      data: null,
+    });
+  });
 }

@@ -1,7 +1,7 @@
-import { z } from "zod";
-import { createApiKeySchema } from "./apiKey.schema";
+import type { z } from "zod";
+import type { createApiKeySchema } from "./apiKey.schema";
 import type { ApiKeyPermission } from "@/generated/prisma/enums";
-import { updateApiSchema } from "./apiKey.schema";
+import type { updateApiSchema } from "./apiKey.schema";
 
 export type CreateApiKeyInput = z.infer<typeof createApiKeySchema>;
 export type UpdateApiKeyInput = z.infer<typeof updateApiSchema>;

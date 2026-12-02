@@ -1,6 +1,6 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { loginInputSchema, registerInputSchema } from "./auth.schema";
-import { ResponseHandler } from "@/common/utils/responseHandler";
+import { sendError, sendSuccess } from "@/common/utils/responseHandler";
 import {
   loginUserService,
   refreshTokenService,
@@ -32,7 +32,7 @@ export async function registerController(
 
     setSessionCookie(reply, result.token);
 
-    return ResponseHandler.sendSuccess(
+    return sendSuccess(
       reply,
       201,
       "Account created successfully!!",
@@ -55,13 +55,13 @@ export async function registerController(
       prismaError.code === "P2002" &&
       prismaError.meta?.target?.includes("email")
     ) {
-      return ResponseHandler.sendError(
+      return sendError(
         reply,
         409,
         "An account with this email already exists",
       );
     }
-    return ResponseHandler.sendError(reply, 500, "Unable to create account");
+    return sendError(reply, 500, "Unable to create account");
   }
 }
 
@@ -83,18 +83,18 @@ export async function loginController(
 
     setSessionCookie(reply, result.token);
 
-    return ResponseHandler.sendSuccess(reply, 200, "Login Successfull!!", {
+    return sendSuccess(reply, 200, "Login Successfull!!", {
       user: result.user,
       session: result.session,
     });
   } catch (error: unknown) {
     if (error instanceof AuthError) {
-      return ResponseHandler.sendError(reply, error.statusCode, error.message);
+      return sendError(reply, error.statusCode, error.message);
     }
 
     request.log.error(error);
 
-    return ResponseHandler.sendError(reply, 500, "Unable to Login!!");
+    return sendError(reply, 500, "Unable to Login!!");
   }
 }
 
@@ -112,18 +112,18 @@ export async function logoutController(
 
       clearSessionCookie(reply);
 
-      return ResponseHandler.sendSuccess(
+      return sendSuccess(
         reply,
         200,
         "Logged out successfull!!",
       );
     }
 
-    return ResponseHandler.sendError(reply, 401, "No active session found");
+    return sendError(reply, 401, "No active session found");
   } catch (error: unknown) {
     request.log.error(error);
 
-    return ResponseHandler.sendError(reply, 500, "Logout failed");
+    return sendError(reply, 500, "Logout failed");
   }
 }
 
@@ -135,14 +135,14 @@ export async function logoutAllController(
     const userId = request.auth?.id;
 
     if (!userId) {
-      return ResponseHandler.sendError(reply, 401, "Invalid Access!!");
+      return sendError(reply, 401, "Invalid Access!!");
     }
 
     await revokedAllSessionService(userId);
 
     clearSessionCookie(reply);
 
-    return ResponseHandler.sendSuccess(
+    return sendSuccess(
       reply,
       200,
       "All devices logout successfully!!",
@@ -150,7 +150,7 @@ export async function logoutAllController(
   } catch (error: unknown) {
     request.log.error(error);
 
-    return ResponseHandler.sendError(
+    return sendError(
       reply,
       500,
       "Failed to logout from all devices",
@@ -169,7 +169,7 @@ export async function refreshToken(
     : null;
 
   if (!currentToken) {
-    return ResponseHandler.sendError(reply, 401, "Session token is required!!");
+    return sendError(reply, 401, "Session token is required!!");
   }
 
   try {
@@ -178,7 +178,7 @@ export async function refreshToken(
 
     setSessionCookie(reply, newToken);
 
-    return ResponseHandler.sendSuccess(
+    return sendSuccess(
       reply,
       200,
       "Session Refreshed Successfully!!",
@@ -191,7 +191,7 @@ export async function refreshToken(
         },
       },
     );
-  } catch (error) {
-    return ResponseHandler.sendError(reply, 400, "Unable to Update token!!");
+  } catch (_error : unknown) {
+    return sendError(reply, 400, "Unable to Update token!!");
   }
 }

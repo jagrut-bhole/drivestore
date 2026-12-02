@@ -1,1 +1,1 @@
-console.log("Hello from seed.ts")
+console.log("Hello from seed.ts");

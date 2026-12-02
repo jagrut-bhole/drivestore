@@ -5,10 +5,6 @@ import {
   driveConnect,
   driveAccountDelete,
 } from "./drive.controller";
-import {
-  successResponse,
-  errorResponse,
-} from "@/common/schemas/response.schema";
 import { authenticate } from "@/middleware/authenticate";
 import type { DriveIdParams } from "./drive.types";
 

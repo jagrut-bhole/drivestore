@@ -1,8 +1,6 @@
-type JsonSchema = Record<string, any>;
+type JsonSchema = Record<string, unknown>;
 
-export function successResponse(
-  dataSchema: JsonSchema = {}
-) {
+export function successResponse(dataSchema: JsonSchema = {}) {
   return {
     type: "object",
     properties: {
@@ -22,9 +20,7 @@ export function successResponse(
   };
 }
 
-export function errorResponse(
-  errorSchema: JsonSchema = {}
-) {
+export function errorResponse(errorSchema: JsonSchema = {}) {
   return {
     type: "object",
     properties: {
@@ -44,9 +40,7 @@ export function errorResponse(
   };
 }
 
-export function paginatedResponse(
-  itemSchema: JsonSchema = {}
-) {
+export function paginatedResponse(itemSchema: JsonSchema = {}) {
   return successResponse({
     type: "object",
     properties: {

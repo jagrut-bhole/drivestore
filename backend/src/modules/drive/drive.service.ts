@@ -53,7 +53,7 @@ export const driveService = {
     }
 
     const ticket = await client.verifyIdToken({
-      idToken: tokens.id_token!,
+      idToken: tokens.id_token,
       audience: env.G_DRIVE_CLIENT_ID,
     });
 
@@ -155,7 +155,7 @@ export const driveService = {
         const client = makeOAuthCLient();
 
         client.setCredentials({
-          refresh_token: googleDecrypt(account.refreshTokenEnc!),
+          refresh_token: googleDecrypt(account.refreshTokenEnc),
         });
 
         const drive = google.drive({

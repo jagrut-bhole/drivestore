@@ -32,7 +32,7 @@ export async function buildServer() {
   });
 
   //Log every incoming request
-  fastify.addHook("onRequest", async (request, reply) => {
+  fastify.addHook("onRequest", async (request, _reply) => {
     console.log("Incoming Request:");
     console.log("Method:", request.method);
     console.log("URL:", request.url);
@@ -67,7 +67,7 @@ export async function buildServer() {
   registerErrorHandler(fastify);
 
   // Not Found Handler
-  fastify.setNotFoundHandler((request, reply) => {
+  fastify.setNotFoundHandler((_request, reply) => {
     return reply.status(404).send({
       success: false,
       message: "Route Not Found!!",
