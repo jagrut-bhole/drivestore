@@ -3,13 +3,14 @@ import { apiKeyRepositery } from "./apiKey.repository";
 import { API_KEY_CONFIG } from "./apiKey.constants";
 import { generateApiKey } from "./apiKey.helper";
 import { Prisma } from "@/generated/prisma/client";
+import { ConflictError, NotFoundError } from "@/common/errors";
 
 export const apiKeyService = {
   createApiKey: async (userId: string, input: CreateApiKeyInput) => {
     const existingKeys = await apiKeyRepositery.countActiveKeys(userId);
 
     if (existingKeys >= API_KEY_CONFIG.MAX_KEYS_PER_USER) {
-      throw new Error("API_KEY_LIMIT_REACHED");
+      throw new ConflictError("You have reached the maximum number of API keys allowed");
     }
 
     if (input.bucketId) {
@@ -19,7 +20,7 @@ export const apiKeyService = {
       );
 
       if (!bucket) {
-        throw new Error("BUCKET_NOT_FOUND");
+        throw new NotFoundError("Bucket not found!!");
       }
     }
 
@@ -49,7 +50,7 @@ export const apiKeyService = {
     const apiKey = await apiKeyRepositery.getApiDetailsById(userId, apiId);
 
     if (!apiKey) {
-      throw new Error("API_KEY_NOT_FOUND");
+      throw new NotFoundError("API Key not found!!");
     }
 
     const newApiKey = generateApiKey();
@@ -74,7 +75,7 @@ export const apiKeyService = {
     });
 
     if (deleteRequest.count === 0) {
-      throw new Error("API_KEY_NOT_FOUND");
+      throw new NotFoundError("API Key not found!!");
     }
 
     return deleteRequest;
@@ -87,7 +88,7 @@ export const apiKeyService = {
     });
 
     if (!result) {
-      throw new Error("API_KEY_NOT_FOUND");
+      throw new NotFoundError("API Key not found!!");
     }
 
     return result;
@@ -105,7 +106,7 @@ export const apiKeyService = {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2025"
       ) {
-        throw new Error("API_KEY_NOT_FOUND");
+        throw new NotFoundError("API Key not found!!");
       }
 
       throw error;

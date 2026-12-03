@@ -35,7 +35,6 @@ export async function driveConnect(
       }
     }
   }
-  return sendError(reply, 500, "Internal Server Error");
 }
 
 export async function driveCallback(
@@ -124,11 +123,6 @@ export async function getDriveAccount(
     if (error instanceof Error && error.message === "DRIVE_ACCOUNT_NOT_FOUND") {
       return sendError(reply, 404, "Drive Account no found");
     }
-    return sendError(
-      reply,
-      500,
-      "Unable to fetch Drive account",
-    );
   }
 }
 
@@ -165,11 +159,5 @@ export async function driveAccountDelete(
     if (error instanceof Error && error.message === "DRIVE_ACCOUNT_NOT_FOUND") {
       return sendError(reply, 404, "Drive account not found");
     }
-
-    return sendError(
-      reply,
-      500,
-      "Unable to disconnect Drive account",
-    );
   }
 }

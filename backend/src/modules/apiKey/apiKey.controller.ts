@@ -5,6 +5,7 @@ import type { CreateApiKeyInput } from "./apiKey.types";
 import { createApiKeySchema, updateApiSchema } from "./apiKey.schema";
 import { apiKeyService } from "./apiKey.service";
 import type { RouteParamsType } from "@/types/api.types";
+import { AppError } from "@/common/errors";
 
 export async function createApiKey(
   request: FastifyRequest<{
@@ -33,31 +34,17 @@ export async function createApiKey(
     );
   } catch (error: unknown) {
     request.log.error(error);
-    if (error instanceof Error) {
-      if (error.message === "API_KEY_LIMIT_REACHED") {
-        return sendError(
-          reply,
-          409,
-          "Maximum API key limit reached!!",
-        );
-      }
-      if (error.message === "BUCKET_NOT_FOUND") {
-        return sendError(
-          reply,
-          404,
-          "Selected Bucket not found!!",
-        );
-      }
+
+    if (error instanceof AppError) {
+      return sendError(reply, error.statusCode, error.message);
     }
-    return sendError(
-      reply,
-      500,
-      "Failed to create the API key!!",
-    );
   }
 }
 
-export async function getApiKey(request: FastifyRequest, reply: FastifyReply) {
+export async function getApiKey(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
   const userId = request.auth?.id;
 
   if (!userId) {
@@ -78,11 +65,9 @@ export async function getApiKey(request: FastifyRequest, reply: FastifyReply) {
   } catch (error: unknown) {
     request.log.error(error);
 
-    return sendError(
-      reply,
-      500,
-      "Unable to process the request!!",
-    );
+    if (error instanceof AppError) {
+      return sendError(reply, error.statusCode, error.message);
+    }
   }
 }
 
@@ -118,21 +103,9 @@ export async function rotateKey(
   } catch (error: unknown) {
     request.log.error(error);
 
-    if (error instanceof Error) {
-      if (error.message === "API_KEY_NOT_FOUND") {
-        return sendError(
-          reply,
-          404,
-          "Request API Key not found!!",
-        );
-      }
+    if (error instanceof AppError) {
+      return sendError(reply, error.statusCode, error.message);
     }
-
-    return sendError(
-      reply,
-      500,
-      "Unable to process the request!!",
-    );
   }
 }
 
@@ -165,18 +138,10 @@ export async function deleteAPIKey(
   } catch (error: unknown) {
     request.log.error(error);
 
-    if (error instanceof Error) {
-      if (error.message === "API_KEY_NOT_FOUND") {
-        return sendError(reply, 404, "API key not found!!");
-      }
+    if (error instanceof AppError) {
+      return sendError(reply, error.statusCode, error.message);
     }
   }
-
-  return sendError(
-    reply,
-    500,
-    "Unable to complete the request!!",
-  );
 }
 
 export async function getDetailedApiKeyInfo(
@@ -208,22 +173,11 @@ export async function getDetailedApiKeyInfo(
     );
   } catch (error: unknown) {
     request.log.error(error);
-    if (error instanceof Error) {
-      if (error.message === "API_KEY_NOT_FOUND") {
-        return sendError(
-          reply,
-          404,
-          "Requested API KEY not found!!",
-        );
-      }
+
+    if (error instanceof AppError) {
+      return sendError(reply, error.statusCode, error.message);
     }
   }
-
-  return sendError(
-    reply,
-    500,
-    "Unable to process the request!!",
-  );
 }
 
 export async function updateApiKeySetting(
@@ -256,14 +210,10 @@ export async function updateApiKeySetting(
       result,
     );
   } catch (error: unknown) {
-    request.log.error(
-      { err: error, apiKeyId: id },
-      "Failed to update API key settings",
-    );
-    if (error instanceof Error && error.message === "API_KEY_NOT_FOUND") {
-      return sendError(reply, 404, "API key not found");
+    request.log.error(error);
+
+    if (error instanceof AppError) {
+      return sendError(reply, error.statusCode, error.message);
     }
   }
-
-  return sendError(reply, 500, "Unable to process request!!");
 }

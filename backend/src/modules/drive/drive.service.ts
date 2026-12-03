@@ -10,6 +10,9 @@ import type { DriveCallbackInput } from "./drive.types";
 import { env } from "@/config/env";
 import { google } from "googleapis";
 import { DriveAccountStatus } from "@/generated/prisma/enums";
+import { AppError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from "@/common/errors";
+import { ExternalServiceError } from "@/common/errors/ExternalServiceError";
+import { InternalServerError } from "@/common/errors/InternalServerError";
 
 export const driveService = {
   driveConnection: async (userId: string) => {
@@ -32,24 +35,24 @@ export const driveService = {
   driveCallback: async (data: DriveCallbackInput) => {
     const state = verifyState(data.state);
 
-    if (!state) throw new Error("INVALID_STATE");
+    if (!state) throw new UnauthorizedError("Invalid State");
 
     const client = makeOAuthCLient();
 
     const { tokens } = await client.getToken(data.code);
 
-    if (!tokens.refresh_token) throw new Error("NO_REFRESH_TOKEN");
+    if (!tokens.refresh_token) throw new UnauthorizedError("");
 
     const scopes = tokens.scope?.split(" ") ?? [];
 
     const requiredScope = "https://www.googleapis.com/auth/drive.file";
 
     if (!scopes.includes(requiredScope)) {
-      throw new Error("DRIVE_SCOPE_NOT_GRANTED");
+      throw new ForbiddenError("Required Google Drive permissions weren't granted.");
     }
 
     if (!tokens.id_token) {
-      throw new Error("INVALID_ID_TOKEN");
+      throw new UnauthorizedError("Google ID token is invalid.");
     }
 
     const ticket = await client.verifyIdToken({
@@ -60,7 +63,7 @@ export const driveService = {
     const payload = ticket.getPayload();
 
     if (!payload?.sub || !payload.email) {
-      throw new Error("INVALID_GOOGLE_ACCOUNT");
+      throw new UnauthorizedError("Google account authentication or validation failed.");
     }
 
     const { sub, email } = payload;
@@ -68,7 +71,7 @@ export const driveService = {
     const owner = await driveRepositery.findByGoogleSub(sub);
 
     if (owner && owner.userId !== state.userId)
-      throw new Error("DRIVE_LINKED_TO_ANOTHER_USER");
+      throw new ConflictError("Drive account is already associated with another user.");
 
     client.setCredentials(tokens);
 
@@ -90,7 +93,7 @@ export const driveService = {
     });
 
     if (!folder.id) {
-      throw new Error("UNABLE_TO_CREATE_DRIVESTORE_FOLDER");
+      throw new ExternalServiceError("Google Drive API or external service operation failed.");
     }
 
     const refreshTokenEnc = googleEncrypt(tokens.refresh_token);
@@ -119,9 +122,7 @@ export const driveService = {
         status: DriveAccountStatus.ACTIVE,
       });
     } catch (error) {
-      throw new Error("UNABLE_TO_CREATE_DRIVE_ENTRY", {
-        cause: error,
-      });
+      throw new InternalServerError("Unable to create Drive Entry");
     }
   },
 
@@ -222,7 +223,7 @@ export const driveService = {
     );
     
     if (!account || account.status === DriveAccountStatus.DISCONNECT) {
-      throw new Error("DRIVE_ACCOUNT_NOT_FOUND");
+      throw new NotFoundError("Drive Account not found!!");
     }
 
     if (account.refreshTokenEnc) {

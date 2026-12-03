@@ -46,7 +46,6 @@ export async function registerController(
     ) {
       return sendError(reply, 409, "An account with this email already exists");
     }
-    return sendError(reply, 500, "Unable to create account");
   }
 }
 
@@ -73,13 +72,11 @@ export async function loginController(
       session: result.session,
     });
   } catch (error: unknown) {
+    request.log.error(error);
+
     if (error instanceof AppError) {
       return sendError(reply, error.statusCode, error.message);
     }
-
-    request.log.error(error);
-
-    return sendError(reply, 500, "Unable to Login!!");
   }
 }
 
@@ -104,7 +101,9 @@ export async function logoutController(
   } catch (error: unknown) {
     request.log.error(error);
 
-    return sendError(reply, 500, "Logout failed");
+    if (error instanceof AppError) {
+      return sendError(reply, error.statusCode, error.message);
+    }
   }
 }
 
@@ -127,7 +126,9 @@ export async function logoutAllController(
   } catch (error: unknown) {
     request.log.error(error);
 
-    return sendError(reply, 500, "Failed to logout from all devices");
+    if (error instanceof AppError) {
+      return sendError(reply, error.statusCode, error.message);
+    }
   }
 }
 
@@ -159,7 +160,11 @@ export async function refreshToken(
         expiresAt: sessionExpiry,
       },
     });
-  } catch (_error: unknown) {
-    return sendError(reply, 400, "Unable to Update token!!");
+  } catch (error: unknown) {
+    request.log.error(error);
+
+    if (error instanceof AppError) {
+      return sendError(reply, error.statusCode, error.message);
+    }
   }
 }

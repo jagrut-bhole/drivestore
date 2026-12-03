@@ -3,9 +3,9 @@ import { authRepositery } from "./auth.repository";
 import { createSession } from "../sessions/session.service";
 import type { RegisterInput, LoginInput } from "./auth.schema";
 import type { AuthContext } from "./auth.types";
-import { AuthError } from "@/common/errors/AppError";
 import { generateToken, hashToken } from "@/common/utils/crypto";
 import { SESSION_EXPIRY } from "./auth.constants";
+import { UnauthorizedError, ForbiddenError } from "@/common/errors";
 
 export const authService = {
   registerUser: async (input: RegisterInput, context: AuthContext) => {
@@ -35,11 +35,11 @@ export const authService = {
 
     const account = user?.accounts[0];
     if (!user || !account?.passwordHash) {
-      throw new AuthError("Invalid email or password", 401);
+      throw new UnauthorizedError("Invalid email or password");
     }
 
     if (user.status !== "ACTIVE") {
-      throw new AuthError("Your account is currently unavailable", 403);
+      throw new ForbiddenError("Your account is currently unavailable");
     }
 
     const isPasswordValid = await verifyPassword(
@@ -47,10 +47,8 @@ export const authService = {
       account.passwordHash,
     );
 
-    console.log("Password Valid: ", isPasswordValid);
-
     if (!isPasswordValid) {
-      throw new AuthError("Invalid email or password", 401);
+      throw new UnauthorizedError("Invalid email or password");
     }
 
     const { session, token } = await createSession({
@@ -88,7 +86,7 @@ export const authService = {
     const sessionCheck = await authRepositery.checkSession(token, now);
 
     if (!sessionCheck) {
-      throw new AuthError("Invalid or Expried session!!", 401);
+      throw new UnauthorizedError("Invalid or Expried session!!");
     }
 
     const newToken = generateToken();
@@ -105,7 +103,7 @@ export const authService = {
     });
 
     if (sessionRotate.count !== 1) {
-      throw new AuthError("Session is invalid or already refreshed", 401);
+      throw new UnauthorizedError("Session is invalid or already refreshed");
     }
 
     return {

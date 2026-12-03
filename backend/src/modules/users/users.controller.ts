@@ -9,7 +9,10 @@ import {
 } from "./users.schema";
 import { AppError } from "@/common/errors/AppError";
 
-export async function getMe(request: FastifyRequest, reply: FastifyReply) {
+export async function getMe(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
   const userId = request.auth?.id;
 
   if (!userId) {
@@ -27,6 +30,10 @@ export async function getMe(request: FastifyRequest, reply: FastifyReply) {
     );
   } catch (error: unknown) {
     request.log.error(error);
+
+    if (error instanceof AppError) {
+      return sendError(reply, error.statusCode, error.message);
+    }
   }
 }
 
@@ -57,8 +64,6 @@ export async function updateBasicDetail(
       return sendError(reply, error.statusCode, error.message);
     }
   }
-
-  return sendError(reply, 500, "Something went wrong!!");
 }
 
 export async function updateEmail(
@@ -91,7 +96,6 @@ export async function updateEmail(
       return sendError(reply, error.statusCode, error.message);
     }
   }
-  return sendError(reply, 500, "Something went wrong!!");
 }
 
 export async function updatePassword(
@@ -121,10 +125,12 @@ export async function updatePassword(
       return sendError(reply, error.statusCode, error.message);
     }
   }
-  return sendError(reply, 500, "Something went wrong!!");
 }
 
-export async function deleteUser(request: FastifyRequest, reply: FastifyReply) {
+export async function deleteUser(
+  request: FastifyRequest,
+  reply: FastifyReply
+) {
   const userId = request.auth?.id;
 
   if (!userId) {
@@ -148,5 +154,4 @@ export async function deleteUser(request: FastifyRequest, reply: FastifyReply) {
       return sendError(reply, error.statusCode, error.message);
     }
   }
-  return sendError(reply, 500, "Something went wrong!!");
 }
