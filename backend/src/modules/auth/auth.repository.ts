@@ -8,6 +8,7 @@ export const authRepositery = {
         data: {
           name: data.name,
           email: data.email,
+          avatarSeed: data.avatarSeed
         },
         select: {
           id: true,

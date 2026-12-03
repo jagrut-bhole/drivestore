@@ -24,11 +24,17 @@ export async function registerController(
       userAgent: request.headers["user-agent"],
     });
 
+    if (!result) return;
+
     setSessionCookie(reply, result.token);
+
+    console.log("Avatar Seed: ",result.avatarSeed);
 
     return sendSuccess(reply, 201, "Account created successfully!!", {
       user: result.user,
       session: result.session,
+      avatarSeed: result.avatarSeed,
+      avatarUrl : `https://api.dicebear.com/11.x/glyphs/svg?seed=${result.avatarSeed}&flip=none&borderRadius=50&backgroundColorFill=linear`
     });
   } catch (error: unknown) {
     request.log.error(error);

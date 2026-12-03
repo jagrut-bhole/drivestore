@@ -33,8 +33,10 @@ const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
             properties: {
               user: userSchema,
               session: sessionSchema,
+              avatarSeed: { type: "string" },
+              avatarUrl: { type: "string" },
             },
-            required: ["user", "session"],
+            required: ["user", "session", "avatarSeed", "avatarUrl"]
           }),
 
           400: errorResponse({

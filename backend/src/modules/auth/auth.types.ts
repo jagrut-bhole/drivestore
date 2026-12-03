@@ -4,6 +4,7 @@ export interface CreateUserData {
   name: string;
   email: string;
   passwordHash: string;
+  avatarSeed: string
 }
 
 export interface AuthContext  {

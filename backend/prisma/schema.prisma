@@ -16,6 +16,8 @@ model User {
 
   status UserStatus @default(ACTIVE)
 
+  avatarSeed String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

@@ -6,15 +6,19 @@ import type { AuthContext } from "./auth.types";
 import { generateToken, hashToken } from "@/common/utils/crypto";
 import { SESSION_EXPIRY } from "./auth.constants";
 import { UnauthorizedError, ForbiddenError } from "@/common/errors";
+import { seed } from "@/common/utils/seed";
 
 export const authService = {
   registerUser: async (input: RegisterInput, context: AuthContext) => {
     const passwordHash = await hashPassword(input.password);
+    
+    const avatarSeed = seed;
 
     const user = await authRepositery.createUserWithCredentials({
       name: input.name,
       email: input.email,
       passwordHash,
+      avatarSeed
     });
 
     const { session, token } = await createSession({
@@ -27,6 +31,7 @@ export const authService = {
       user,
       session,
       token,
+      avatarSeed
     };
   },
 
