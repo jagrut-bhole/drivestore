@@ -4,7 +4,7 @@ import { sendError, sendSuccess } from "@/common/utils/responseHandler";
 import { authService } from "./auth.service";
 import { validateData } from "@/common/utils/validateData";
 import { clearSessionCookie, setSessionCookie } from "@/common/utils/cookie";
-import { AuthError } from "@/common/errors/AppError";
+import { AppError } from "@/common/errors/AppError";
 import { SESSION_COOKIE_NAME } from "./auth.constants";
 import { hashToken } from "@/common/utils/crypto";
 
@@ -73,7 +73,7 @@ export async function loginController(
       session: result.session,
     });
   } catch (error: unknown) {
-    if (error instanceof AuthError) {
+    if (error instanceof AppError) {
       return sendError(reply, error.statusCode, error.message);
     }
 

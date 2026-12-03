@@ -3,8 +3,8 @@ import { LoginResponse, User } from "../types/auth.types";
 
 export const authApi = {
   login: async (data: {
-    email: string,
-    password: string
+    email: string;
+    password: string;
   }) => {
     return apiClient<LoginResponse>("/auth/login", {
       method: "POST",
@@ -13,8 +13,15 @@ export const authApi = {
   },
 
 
+  register: async (data: { name: string; email: string; password: string }) => {
+    return apiClient<LoginResponse>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
   getMe: async (): Promise<User> => {
-    return apiClient<User>("/auth/me", {
+    return apiClient<User>("/users/me", {
       method: "GET"
     })
   },
@@ -23,5 +30,5 @@ export const authApi = {
     return apiClient<void>("/auth/logout", {
       method: "POST"
     })
-  }
-}
+  },
+};

@@ -3,7 +3,7 @@ import { DriveAccountStatus } from "@/generated/prisma/enums";
 import type { DriveDetailsUpsertInput } from "./drive.types";
 
 export const driveRepositery = {
-  countDrivAccounts: async (userId: string) => {
+  countConnectedDriveAccounts: async (userId: string) => {
     return prisma.driveAccount.count({
       where: {
         userId,
@@ -11,7 +11,6 @@ export const driveRepositery = {
           in: [
             DriveAccountStatus.ACTIVE,
             DriveAccountStatus.NEEDS_RECONNECT,
-            DriveAccountStatus.DISCONNECT,
           ],
         },
       },
@@ -140,4 +139,12 @@ export const driveRepositery = {
       },
     });
   },
+
+  findByUserId: async (userId: string) => {
+    return prisma.driveAccount.findFirst({
+      where: {
+        userId: userId
+      }
+    })
+  }
 };

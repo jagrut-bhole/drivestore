@@ -12,7 +12,7 @@ export function ProtectedLayout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (isError) {
-      router.replace("/login");
+      router.replace("/signup");
     }
   }, [isError, router]);
 

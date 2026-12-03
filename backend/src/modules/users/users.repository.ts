@@ -1,12 +1,12 @@
 import { prisma } from "@/lib/prisma";
-import type { UpdateProfileInput } from "./users.schema";
+import type { UpdateProfileInput } from "./users.types";
 
 type UpdateUserData = UpdateProfileInput & {
   emailVerified?: boolean;
 };
 
 export const userRepository = {
-  getUserDetailsById: async (userId) => {
+  getUserDetailsById: async (userId: string) => {
     return await prisma.user.findUnique({
       where: {
         id: userId,
@@ -29,6 +29,22 @@ export const userRepository = {
             createdAt: true,
           },
         },
+        driveAccounts: {
+          where: {
+            userId,
+          },
+          select: {
+            id: true,
+            googleEmail: true,
+            scopes: true,
+            status: true,
+            quotaTotal: true,
+            quotaUsed: true,
+            lastCheckedAt: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        },
       },
     });
   },
@@ -37,6 +53,16 @@ export const userRepository = {
     return prisma.user.findUnique({
       where: {
         id: userId,
+      },
+      include: {
+        accounts: {
+          where: {
+            providerId: "credential",
+          },
+          select: {
+            passwordHash: true,
+          },
+        },
       },
     });
   },
@@ -65,6 +91,26 @@ export const userRepository = {
         emailVerified: true,
         status: true,
         updatedAt: true,
+      },
+    });
+  },
+
+  updatePassword: async (userId: string, passwordHash: string) => {
+    return prisma.account.updateMany({
+      where: {
+        userId,
+        providerId: "credential",
+      },
+      data: {
+        passwordHash,
+      },
+    });
+  },
+
+  deleteAccount: async (userId: string) => {
+    return prisma.user.delete({
+      where: {
+        id: userId,
       },
     });
   },

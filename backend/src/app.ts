@@ -31,17 +31,15 @@ export async function buildServer() {
     },
   });
 
-  //Log every incoming request
-  fastify.addHook("onRequest", async (request, _reply) => {
-    console.log("Incoming Request:");
-    console.log("Method:", request.method);
-    console.log("URL:", request.url);
-    console.log("Hostname:", request.hostname);
-    console.log("Protocol:", request.protocol);
-    console.log(
-      `Final URL: ${request.protocol}/${request.hostname}/${request.url}`,
-    );
-  });
+  //Log every incoming request for development environment only
+  if (env.NODE_ENV === "development") {
+    fastify.addHook("onRequest", async (request) => {
+      console.log("Incoming Request:", request.method, request.url);
+      console.log(
+        `Final URL: ${request.protocol}://${request.hostname}${request.url}`,
+      );
+    });
+  }
 
   // Swagger Docs
   if (env.NODE_ENV !== "production") {

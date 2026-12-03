@@ -7,7 +7,7 @@ export async function apiClient<T>(
   options: RequestInit = {},
 ): Promise<T> {
   if (!API_BASE_URL) {
-    throw new Error("API_URL is not conrfigured!!");
+    throw new Error("NEXT_PUBLIC_API_URL is not configured");
   }
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -33,5 +33,6 @@ export async function apiClient<T>(
     return undefined as T;
   }
 
-  return response.json() as Promise<T>;
+  const payload = (await response.json()) as { data: T };
+  return payload.data;
 }

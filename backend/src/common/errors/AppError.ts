@@ -1,22 +1,13 @@
 export class AppError extends Error {
   constructor(
-    public statusCode: number,
     message: string,
-    public code: string,
+    public statusCode: number,
+    public code: string = "APP_ERROR",
   ) {
     super(message);
 
-    this.name = "App Error";
-    Error.captureStackTrace(this, this.constructor);
-  }
-}
+    this.name = this.constructor.name;
 
-export class AuthError extends Error {
-  constructor(
-    message: string,
-    public statusCode: number,
-  ) {
-    super(message);
-    this.name = "AuthError";
+    Object.setPrototypeOf(this, new.target.prototype);
   }
 }

@@ -1,6 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { redirect } from 'next/navigation'
-
 import { authApi } from "../api/auth.api";
 
 export const AUTH_KEY = ["auth", "me"];
@@ -27,6 +25,14 @@ export function useLogin() {
   });
 }
 
+export function useRegister() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: authApi.register,
+    onSuccess: async () => queryClient.invalidateQueries({ queryKey: AUTH_KEY }),
+  });
+}
+
 export function useLogout() {
   const queryClient = useQueryClient();
 
@@ -36,7 +42,6 @@ export function useLogout() {
     onSuccess: async () => {
       queryClient.clear();
 
-      redirect("/login");
     }
   })
 }

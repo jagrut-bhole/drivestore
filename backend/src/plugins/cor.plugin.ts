@@ -1,9 +1,10 @@
 import cors from "@fastify/cors";
 import type { FastifyInstance } from "fastify";
+import { env } from "@/config/env";
 
 export async function corsPlugin(app: FastifyInstance) {
   await app.register(cors, {
-    origin: ["http:/localhost:3000"],
+    origin: [env.CLIENT_URL],
     credentials: true,
     maxAge: 600,
     exposedHeaders: ["Content-Length"],

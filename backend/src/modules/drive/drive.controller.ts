@@ -4,6 +4,7 @@ import { validateData } from "@/common/utils/validateData";
 import { driveService } from "./drive.service";
 import type { DriveCallbackInput, DriveIdParams } from "./drive.types";
 import { driveCallbackSchema, driveIdParamsSchema } from "./drive.schema";
+import { env } from "@/config/env";
 
 export async function driveConnect(
   request: FastifyRequest,
@@ -39,17 +40,15 @@ export async function driveConnect(
 
 export async function driveCallback(
   request: FastifyRequest<{
-    Body: DriveCallbackInput;
+    Querystring: DriveCallbackInput & { error?: string };
   }>,
   reply: FastifyReply,
 ) {
-  const userId = request.auth?.id;
-
-  if (!userId) {
-    return sendError(reply, 401, "Unauthorized");
+  if (request.query.error) {
+    return redirectDriveError(reply, "Google Drive permission was not granted");
   }
 
-  const data = validateData(driveCallbackSchema, request.body, reply);
+  const data = validateData(driveCallbackSchema, request.query, reply);
 
   if (!data) return;
 
@@ -57,14 +56,10 @@ export async function driveCallback(
     const result = await driveService.driveCallback({
       code: data.code,
       state: data.state,
-      userId: userId,
     });
 
-    return sendSuccess(
-      reply,
-      200,
-      "Google Drive connected successfully!",
-      result,
+    return reply.redirect(
+      `${env.CLIENT_URL}/dashboard?drive=connected&account=${encodeURIComponent(result.googleEmail)}`,
     );
   } catch (error) {
     request.log.error(error);
@@ -72,40 +67,30 @@ export async function driveCallback(
     if (error instanceof Error) {
       switch (error.message) {
         case "INVALID_STATE":
-          return sendError(
-            reply,
-            400,
-            "Invalid or expired OAuth state",
-          );
+          return redirectDriveError(reply, "Invalid or expired OAuth state");
 
         case "NO_REFRESH_TOKEN":
-          return sendError(
-            reply,
-            400,
-            "Unable to obtain refresh token",
-          );
+          return redirectDriveError(reply, "Unable to obtain refresh token");
 
         case "DRIVE_SCOPE_NOT_GRANTED":
-          return sendError(
-            reply,
-            403,
-            "Google Drive permission was not granted",
-          );
+          return redirectDriveError(reply, "Google Drive permission was not granted");
 
         case "DRIVE_LINKED_TO_ANOTHER_USER":
-          return sendError(
-            reply,
-            409,
-            "This Google Drive account is already linked to another user",
-          );
+          return redirectDriveError(reply, "This Google Drive account is already linked to another user");
 
         default:
           break;
       }
     }
 
-    return sendError(reply, 500, "Internal Server Error");
+    return redirectDriveError(reply, "Unable to connect Google Drive");
   }
+}
+
+function redirectDriveError(reply: FastifyReply, message: string) {
+  return reply.redirect(
+    `${env.CLIENT_URL}/dashboard?drive=error&message=${encodeURIComponent(message)}`,
+  );
 }
 
 export async function getDriveAccount(

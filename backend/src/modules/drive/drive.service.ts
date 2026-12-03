@@ -9,11 +9,11 @@ import {
 import type { DriveCallbackInput } from "./drive.types";
 import { env } from "@/config/env";
 import { google } from "googleapis";
-import { DriveAccountStatus, UserStatus } from "@/generated/prisma/enums";
+import { DriveAccountStatus } from "@/generated/prisma/enums";
 
 export const driveService = {
   driveConnection: async (userId: string) => {
-    const existingAccounts = await driveRepositery.countDrivAccounts(userId);
+    const existingAccounts = await driveRepositery.countConnectedDriveAccounts(userId);
 
     if (existingAccounts) {
       throw new Error("LIMIT_REACHED");
@@ -106,7 +106,7 @@ export const driveService = {
 
     try {
       return await driveRepositery.driveDetailsUpsert({
-        userId: data.userId,
+        userId: state.userId,
         googleSub: sub,
         googleEmail: email,
         refreshToken: refreshTokenEnc,
@@ -116,7 +116,7 @@ export const driveService = {
         quotaUsed,
         quotaTotal,
 
-        status: UserStatus.ACTIVE,
+        status: DriveAccountStatus.ACTIVE,
       });
     } catch (error) {
       throw new Error("UNABLE_TO_CREATE_DRIVE_ENTRY", {

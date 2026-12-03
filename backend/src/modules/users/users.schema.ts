@@ -14,4 +14,18 @@ export const updateProfileSchema = z
     message: "At least one field is required!!",
   });
 
-export type UpdateProfileInput =z.infer<typeof updateProfileSchema>
+export const updateEmailSchema = z.object({
+  email: z.string().regex(EMAIL_REGEX).toLowerCase().trim(),
+
+  password: z
+    .string()
+    .min(2, "Password must contain at least 12 characters")
+    .max(100, "Password cannot exceed 128 characters"),
+});
+
+export const passwordCheckSchema = z.object({
+  password: z
+    .string()
+    .min(2, "Password must contain at least 12 characters")
+    .max(100, "Password cannot exceed 128 characters"),
+});

@@ -17,7 +17,15 @@ const driveRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     driveConnect,
   );
 
-  app.get("/callback", driveCallback);
+  app.get(
+    "/callback",
+    {
+      config: {
+        public: true,
+      },
+    },
+    driveCallback,
+  );
 
   app.get<{
     Params: DriveIdParams;

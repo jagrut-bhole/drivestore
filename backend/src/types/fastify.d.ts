@@ -6,6 +6,10 @@ declare module "fastify" {
     prisma: PrismaClient;
   }
 
+  interface FastifyContextConfig {
+    public?: boolean
+  }
+
   interface FastifyRequest {
     auth: {
       id: string;
