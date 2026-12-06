@@ -1,10 +1,12 @@
 import { generateToken, hashToken } from "@/common/utils/crypto";
-import { SESSION_DURATION } from "../auth/auth.constants";
+import { SESSION_DURATION } from "@/common/constants/auth.constants";
 import type { CreateSessionInput } from "./session.types";
 import { createSessionForUser } from "./session.repository";
+import type { Prisma } from "@/generated/prisma/client";
 
 export async function createSession(
-  input: CreateSessionInput
+  input: CreateSessionInput,
+  db?: Prisma.TransactionClient,
 ) {
   const token = generateToken();
 
@@ -17,7 +19,7 @@ export async function createSession(
   const session = await createSessionForUser(input, {
     tokenHash,
     expiresAt
-  });
+  }, db);
 
   return {
     session,

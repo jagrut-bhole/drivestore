@@ -4,11 +4,6 @@ import swaggerUI from "@fastify/swagger-ui";
 import { commonSwaggerSchemas } from "./swagger.schema";
 
 export async function registerSwagger(fastify: FastifyInstance) {
-  // Register shared schemas so $ref: "commonSwaggerSchemas#/ErrorDetails"
-  // (used in auth route responses) can be resolved when building the
-  // serialization/validation schema for each endpoint.
-  fastify.addSchema(commonSwaggerSchemas);
-
   await fastify.register(swagger, {
     openapi: {
       openapi: "3.0.3",

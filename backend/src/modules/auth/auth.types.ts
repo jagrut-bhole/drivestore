@@ -1,5 +1,3 @@
-import type { Session } from "@/generated/prisma/client";
-
 export interface CreateUserData {
   name: string;
   email: string;
@@ -12,10 +10,7 @@ export interface AuthContext  {
   userAgent?: string;
 }
 
-export interface UpdateSessionData {
-  sessionCheck: Session,
-  currentHashToken: string,
-  now: Date,
-  newTokenHash: string,
-  sessionExpiry: Date
+export interface VerificationData {
+  tokenHash: string;
+  expiresAt: Date;
 }

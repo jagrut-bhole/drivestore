@@ -3,36 +3,68 @@ import { authRepositery } from "./auth.repository";
 import { createSession } from "../sessions/session.service";
 import type { RegisterInput, LoginInput } from "./auth.schema";
 import type { AuthContext } from "./auth.types";
-import { generateToken, hashToken } from "@/common/utils/crypto";
-import { SESSION_EXPIRY } from "./auth.constants";
+import { generateVerificationToken, hashToken } from "@/common/utils/crypto";
+import { VERIFICATION_TOKEN_DURATION } from "./auth.constants";
+import { sendVerificationEmail } from "@/lib/email/mailFunc";
+import { AppError } from "@/common/errors/AppError";
 import { UnauthorizedError, ForbiddenError } from "@/common/errors";
 import { seed } from "@/common/utils/seed";
 
+function makeEmailVerification() {
+  return {
+    ...generateVerificationToken(),
+    expiresAt: new Date(Date.now() + VERIFICATION_TOKEN_DURATION * 1000),
+  };
+}
+
 export const authService = {
-  registerUser: async (input: RegisterInput, context: AuthContext) => {
+  registerUser: async (input: RegisterInput) => {
     const passwordHash = await hashPassword(input.password);
     
     const avatarSeed = seed;
 
+    const { token, ...verification } = makeEmailVerification();
+    
     const user = await authRepositery.createUserWithCredentials({
       name: input.name,
       email: input.email,
       passwordHash,
       avatarSeed
-    });
+    }, verification);
 
-    const { session, token } = await createSession({
-      userId: user.id,
-      ipAddress: context.ipAddress,
-      userAgent: context.userAgent,
-    });
+    try {
+      await sendVerificationEmail(user.email, user.name, token);
+    } catch {
+      throw new AppError(
+        "Account created, but the verification email could not be sent. Please request a new link in a minute.",
+        503,
+      );
+    }
 
-    return {
-      user,
-      session,
-      token,
-      avatarSeed
-    };
+    return { user, avatarSeed };
+  },
+
+  verifyEmail: async (token: string, context: AuthContext) => {
+    const result = await authRepositery.verifyEmail(hashToken(token), (userId, tx) =>
+      createSession({ userId, ...context }, tx),
+    );
+    if (!result) {
+      throw new AppError("This verification link is invalid, expired, or already used.", 400);
+    }
+    return { user: result.user, ...result.sessionResult };
+  },
+
+  resendVerification: async (email: string) => {
+    const { token, ...verification } = makeEmailVerification();
+    const user = await authRepositery.replaceEmailVerification(email, verification);
+    if (!user) return;
+
+    try {
+      await sendVerificationEmail(user.email, user.name, token);
+    } catch {
+      // The mail adapter logs delivery failures. Keep the public response generic.
+      console.log("Fail to send mail!!");
+    }
   },
 
   loginUser: async (input: LoginInput, context: AuthContext) => {
@@ -56,6 +88,10 @@ export const authService = {
       throw new UnauthorizedError("Invalid email or password");
     }
 
+    if (!user.emailVerified) {
+      throw new ForbiddenError("Please verify your email before signing in.");
+    }
+
     const { session, token } = await createSession({
       userId: user.id,
       ipAddress: context.ipAddress,
@@ -69,6 +105,7 @@ export const authService = {
         email: user.email,
         emailVerified: user.emailVerified,
         status: user.status,
+        createdAt: user.createdAt,
       },
       session,
       token,
@@ -83,38 +120,4 @@ export const authService = {
     return authRepositery.revokedAllSessions(userId);
   },
 
-  refreshToken: async (token: string) => {
-    const currentHashToken = hashToken(token);
-
-    const now = new Date();
-
-    const sessionCheck = await authRepositery.checkSession(token, now);
-
-    if (!sessionCheck) {
-      throw new UnauthorizedError("Invalid or Expried session!!");
-    }
-
-    const newToken = generateToken();
-    const newTokenHash = hashToken(newToken);
-
-    const sessionExpiry = new Date(now.getTime() + SESSION_EXPIRY);
-
-    const sessionRotate = await authRepositery.updateSession({
-      sessionCheck,
-      currentHashToken,
-      now,
-      newTokenHash,
-      sessionExpiry,
-    });
-
-    if (sessionRotate.count !== 1) {
-      throw new UnauthorizedError("Session is invalid or already refreshed");
-    }
-
-    return {
-      sessionCheck,
-      sessionExpiry,
-      newToken,
-    };
-  },
 };

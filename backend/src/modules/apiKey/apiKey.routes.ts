@@ -67,7 +67,7 @@ const apiKeyRoutes: FastifyPluginAsync = async (app) => {
   app.delete<{
     Params: RouteParamsType;
   }>(
-    "/:id",
+    "/:id/delete",
     {
       preHandler: [authenticate],
       schema: {

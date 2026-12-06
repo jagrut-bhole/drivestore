@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/generated/prisma/client";
 import type { CreateSessionInput } from "./session.types";
 
 export async function createSessionForUser(
@@ -6,9 +7,10 @@ export async function createSessionForUser(
   calData: {
     tokenHash: string,
     expiresAt: Date
-  }
+  },
+  db: Prisma.TransactionClient = prisma,
 ) {
-  return await prisma.session.create({
+  return await db.session.create({
     data: {
       userId: data.userId,
       ipAddress: data.ipAddress,

@@ -10,7 +10,7 @@ import type { DriveCallbackInput } from "./drive.types";
 import { env } from "@/config/env";
 import { google } from "googleapis";
 import { DriveAccountStatus } from "@/generated/prisma/enums";
-import { AppError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from "@/common/errors";
+import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from "@/common/errors";
 import { ExternalServiceError } from "@/common/errors/ExternalServiceError";
 import { InternalServerError } from "@/common/errors/InternalServerError";
 

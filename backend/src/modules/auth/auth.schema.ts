@@ -32,6 +32,12 @@ export const loginInputSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginInputSchema>;
 
+export const verifyEmailInputSchema = z.object({
+  token: z.string().regex(/^[a-f0-9]{64}$/),
+});
+
+export const resendVerificationInputSchema = loginInputSchema.pick({ email: true });
+
 // Swagger API Schema!!
 
 export const userSchema = {

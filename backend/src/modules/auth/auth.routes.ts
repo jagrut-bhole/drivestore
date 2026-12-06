@@ -4,6 +4,8 @@ import {
   logoutAllController,
   logoutController,
   registerController,
+  resendVerificationController,
+  verifyEmailController,
 } from "./auth.controller";
 import {
   successResponse,
@@ -32,11 +34,10 @@ const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
             type: "object",
             properties: {
               user: userSchema,
-              session: sessionSchema,
               avatarSeed: { type: "string" },
               avatarUrl: { type: "string" },
             },
-            required: ["user", "session", "avatarSeed", "avatarUrl"]
+            required: ["user", "avatarSeed", "avatarUrl"],
           }),
 
           400: errorResponse({
@@ -50,6 +51,40 @@ const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
       },
     },
     registerController,
+  );
+
+  app.post(
+    "/verify-email",
+    {
+      config: {
+        rateLimit: {
+          max: 10,
+          timeWindow: "1 minute",
+        },
+      },
+      schema: {
+        tags: ["AUTH"],
+        summary: "Verify your email and start a session",
+      },
+    },
+    verifyEmailController,
+  );
+
+  app.post(
+    "/resend-verification",
+    {
+      config: { 
+        rateLimit: { 
+          max: 3, 
+          timeWindow: "15 minutes" 
+        } 
+      },
+      schema: {
+        tags: ["AUTH"],
+        summary: "Request a new email verification link",
+      },
+    },
+    resendVerificationController,
   );
 
   app.post(
@@ -67,7 +102,7 @@ const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         description: "Signin a user account",
 
         response: {
-          201: successResponse({
+          200: successResponse({
             type: "object",
             properties: {
               user: userSchema,

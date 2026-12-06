@@ -1,19 +1,16 @@
 import { Resend } from "resend";
 import type { CreateEmailOptions } from "resend";
 import type { SendEmailParams } from "@/types/email.type";
-import {
-  getWelcomeEmailHtml,
-} from "./template";
 import { appConfig, resendMailConfig } from "@/config/app.config";
 
-let resendInstance: Resend | null;
+let resendInstance: Resend | undefined;
 
-function getResendClient(): Resend | null {
+function getResendClient(): Resend {
   const resendAPIKey = appConfig.resendApiKey;
 
   if (!resendAPIKey) {
-    console.warn("RESEND_API_KEY is not configured in environment!!");
-    return null;
+    console.error("RESEND_API_KEY is not configured");
+    throw new Error("RESEND_API_KEY is not configured");
   }
 
   if (!resendInstance) {
@@ -30,11 +27,6 @@ export async function sendEmail(params: SendEmailParams) {
 
   const resend = getResendClient();
 
-  if (!resend) {
-    console.log(`[Email Mock (No API Key)] To: ${to} | Subject: ${subject}`);
-    return { id: `mock-${Date.now()}` };
-  }
-
   const payload: CreateEmailOptions = {
     from: from ?? fromEmail,
     to: Array.isArray(to) ? to : [to],
@@ -47,23 +39,12 @@ export async function sendEmail(params: SendEmailParams) {
     const { data, error } = await resend.emails.send(payload);
 
     if (error) {
-      console.error("Resend Email Error!!: ", error);
       throw error;
     }
 
-    console.log(`[Email Send] ID: ${data.id} | To: ${to}`);
     return data;
   } catch (err) {
     console.error("Failed to dispatch email via Resend:", err);
     throw err;
   }
-}
-
-export function sendWelcomeEmail(to: string, name: string) {
-  return sendEmail({
-    to,
-    subject: "Welcome to Drivestore",
-    html: getWelcomeEmailHtml(name),
-    text: `Hi ${name || "there"}, welcome to Drivestore!!`,
-  });
 }

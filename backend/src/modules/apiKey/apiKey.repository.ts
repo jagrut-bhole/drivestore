@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/prisma";
 import type { createInputApiKey, UpdateApiKeyInput } from "./apiKey.types";
+import { prisma } from "@/lib/prisma";
 
 export const apiKeyRepositery = {
   countActiveKeys: async (userId: string) => {

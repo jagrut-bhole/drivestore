@@ -1,11 +1,17 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
-import { loginInputSchema, registerInputSchema } from "./auth.schema";
+import {
+  loginInputSchema,
+  registerInputSchema,
+  resendVerificationInputSchema,
+  verifyEmailInputSchema,
+} from "./auth.schema";
+import { sendWelcomeEmail } from "@/lib/email/mailFunc";
 import { sendError, sendSuccess } from "@/common/utils/responseHandler";
 import { authService } from "./auth.service";
 import { validateData } from "@/common/utils/validateData";
 import { clearSessionCookie, setSessionCookie } from "@/common/utils/cookie";
 import { AppError } from "@/common/errors/AppError";
-import { SESSION_COOKIE_NAME } from "./auth.constants";
+import { SESSION_COOKIE_NAME } from "@/common/constants/auth.constants";
 import { hashToken } from "@/common/utils/crypto";
 
 export async function registerController(
@@ -19,40 +25,51 @@ export async function registerController(
   if (!data) return;
 
   try {
-    const result = await authService.registerUser(data, {
-      ipAddress: request.ip,
-      userAgent: request.headers["user-agent"],
-    });
+    const result = await authService.registerUser(data);
 
-    if (!result) return;
-
-    setSessionCookie(reply, result.token);
-
-    console.log("Avatar Seed: ",result.avatarSeed);
-
-    return sendSuccess(reply, 201, "Account created successfully!!", {
+    return sendSuccess(reply, 201, "Account created. Check your inbox to verify your email.", {
       user: result.user,
-      session: result.session,
       avatarSeed: result.avatarSeed,
       avatarUrl : `https://api.dicebear.com/11.x/glyphs/svg?seed=${result.avatarSeed}&flip=none&borderRadius=50&backgroundColorFill=linear`
     });
   } catch (error: unknown) {
-    request.log.error(error);
-
-    const prismaError = error as {
-      code?: string;
-      meta?: {
-        target?: string[];
-      };
-    };
-
     if (
-      prismaError.code === "P2002" &&
-      prismaError.meta?.target?.includes("email")
+      error instanceof Error && "code" in error && error.code === "P2002"
     ) {
       return sendError(reply, 409, "An account with this email already exists");
     }
+    throw error;
   }
+}
+
+export async function verifyEmailController(request: FastifyRequest, reply: FastifyReply) {
+  const data = validateData(verifyEmailInputSchema, request.body, reply);
+  if (!data) return;
+
+  const result = await authService.verifyEmail(data.token, {
+    ipAddress: request.ip,
+    userAgent: request.headers["user-agent"],
+  });
+
+  try {
+    await sendWelcomeEmail(result.user.email, result.user.name);
+  } catch {
+    request.log.error({ userId: result.user.id }, "Unable to send welcome email");
+  }
+
+  setSessionCookie(reply, result.token);
+  return sendSuccess(reply, 200, "Email verified successfully", {
+    user: result.user,
+    session: result.session,
+  });
+}
+
+export async function resendVerificationController(request: FastifyRequest, reply: FastifyReply) {
+  const data = validateData(resendVerificationInputSchema, request.body, reply);
+  if (!data) return;
+
+  await authService.resendVerification(data.email);
+  return sendSuccess(reply, 200, "If your account needs verification, check your inbox for a link.");
 }
 
 export async function loginController(
@@ -83,6 +100,7 @@ export async function loginController(
     if (error instanceof AppError) {
       return sendError(reply, error.statusCode, error.message);
     }
+    throw error;
   }
 }
 
@@ -110,6 +128,7 @@ export async function logoutController(
     if (error instanceof AppError) {
       return sendError(reply, error.statusCode, error.message);
     }
+    throw error;
   }
 }
 
@@ -135,42 +154,7 @@ export async function logoutAllController(
     if (error instanceof AppError) {
       return sendError(reply, error.statusCode, error.message);
     }
+    throw error;
   }
 }
 
-export async function refreshToken(
-  request: FastifyRequest,
-  reply: FastifyReply,
-) {
-  const authHeader = request.headers.authorization;
-
-  const currentToken = authHeader?.startsWith("Bearer ")
-    ? authHeader.slice(7)
-    : null;
-
-  if (!currentToken) {
-    return sendError(reply, 401, "Session token is required!!");
-  }
-
-  try {
-    const { sessionCheck, sessionExpiry, newToken } =
-      await authService.refreshToken(currentToken);
-
-    setSessionCookie(reply, newToken);
-
-    return sendSuccess(reply, 200, "Session Refreshed Successfully!!", {
-      token: newToken,
-      session: {
-        id: sessionCheck.id,
-        userId: sessionCheck.userId,
-        expiresAt: sessionExpiry,
-      },
-    });
-  } catch (error: unknown) {
-    request.log.error(error);
-
-    if (error instanceof AppError) {
-      return sendError(reply, error.statusCode, error.message);
-    }
-  }
-}

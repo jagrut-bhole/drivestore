@@ -11,26 +11,8 @@ export function useCurrentUser() {
   });
 }
 
-export function useLogin() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: authApi.login,
-
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: AUTH_KEY,
-      });
-    },
-  });
-}
-
 export function useRegister() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: authApi.register,
-    onSuccess: async () => queryClient.invalidateQueries({ queryKey: AUTH_KEY }),
-  });
+  return useMutation({ mutationFn: authApi.register });
 }
 
 export function useLogout() {
