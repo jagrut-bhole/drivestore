@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EMAIL_REGEX } from "../auth/auth.constants";
+import { EMAIL_REGEX } from "./users.constants";
 
 export const updateProfileSchema = z
   .object({

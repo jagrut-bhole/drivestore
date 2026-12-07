@@ -2,10 +2,10 @@ export interface CreateUserData {
   name: string;
   email: string;
   passwordHash: string;
-  avatarSeed: string
+  avatarSeed: string;
 }
 
-export interface AuthContext  {
+export interface AuthContext {
   ipAddress?: string;
   userAgent?: string;
 }

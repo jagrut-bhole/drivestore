@@ -30,6 +30,76 @@ await app.register(authRoutes, { prefix: "/api/auth" });
 afterEach(() => mock.restore());
 afterAll(() => app.close());
 
+test("forgot-password gives the same response on success and mail failure", async () => {
+  const forgot = spyOn(authService, "forgotPassword")
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(new Error("Mail delivery failed"));
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/auth/forgot-password",
+      payload: { email: " USER@example.com " },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().message).toBe(
+      "If an account exists with this email, you will receive a password reset link",
+    );
+  }
+  expect(forgot).toHaveBeenCalledWith(user.email);
+});
+
+test("reset-password passes a hashed token and password and clears the cookie", async () => {
+  const repository = spyOn(authRepositery, "resetPassword").mockResolvedValue(true);
+  const { token, tokenHash } = generateVerificationToken();
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/auth/reset-password",
+    payload: { token, newPassword: "a-new-long-password" },
+  });
+
+  expect(response.statusCode).toBe(200);
+  expect(response.json().message).toBe("Password reset successfully. Please log in again");
+  expect(response.cookies[0]).toMatchObject({ name: "app_session", value: "" });
+  expect(repository).toHaveBeenCalledWith(tokenHash, expect.stringMatching(/^\$2/));
+});
+
+test("change-password requires a session", async () => {
+  const response = await app.inject({
+    method: "POST",
+    url: "/api/auth/change-password",
+    payload: { currentPassword: "old-password", newPassword: "a-new-long-password" },
+  });
+  expect(response.statusCode).toBe(401);
+});
+
+test("change-password checks the current password and passes the requesting session to the repository", async () => {
+  const currentPassword = "the-current-password";
+  const passwordHash = await hashPassword(currentPassword);
+  const sessionToken = "current-session-token";
+  spyOn(authRepositery, "findCredentialsAccount").mockResolvedValue({
+    ...user,
+    emailVerified: true,
+    accounts: [{
+      id: "account-id",
+      providerId: "credentials",
+      providerAccountId: user.email,
+      passwordHash,
+    }],
+  });
+  const change = spyOn(authRepositery, "changePassword").mockResolvedValue(true);
+  await expect(authService.changePassword(
+    user, sessionToken, "incorrect-password", "a-new-long-password",
+  )).rejects.toThrow("Current password is incorrect");
+  expect(change).not.toHaveBeenCalled();
+  await authService.changePassword(user, sessionToken, currentPassword, "a-new-long-password");
+  expect(change).toHaveBeenCalledWith(expect.objectContaining({
+    userId: user.id,
+    sessionTokenHash: hashToken(sessionToken),
+    currentPasswordHash: passwordHash,
+  }));
+});
+
 test("registration returns the user and leaves the browser signed out", async () => {
   spyOn(authService, "registerUser").mockResolvedValue({ user, avatarSeed: "avatar" });
   const response = await app.inject({

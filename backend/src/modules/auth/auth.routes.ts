@@ -1,5 +1,8 @@
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
 import {
+  changePasswordController,
+  forgotPasswordController,
+  resetPasswordController,
   loginController,
   logoutAllController,
   logoutController,
@@ -15,6 +18,22 @@ import { authenticate } from "@/middleware/authenticate";
 import { userSchema, sessionSchema } from "./auth.schema";
 
 const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
+  app.post("/forgot-password", {
+    config: { rateLimit: { max: 5, timeWindow: "15 minutes" } },
+    schema: { tags: ["AUTH"], summary: "Request a password reset link" },
+  }, forgotPasswordController);
+
+  app.post("/reset-password", {
+    config: { rateLimit: { max: 10, timeWindow: "15 minutes" } },
+    schema: { tags: ["AUTH"], summary: "Reset a password and revoke all sessions" },
+  }, resetPasswordController);
+
+  app.post("/change-password", {
+    preHandler: [authenticate],
+    config: { rateLimit: { max: 5, timeWindow: "15 minutes" } },
+    schema: { tags: ["AUTH"], summary: "Change a password and revoke other sessions" },
+  }, changePasswordController);
+
   app.post(
     "/register",
     {

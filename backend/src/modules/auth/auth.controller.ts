@@ -1,6 +1,9 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
 import {
   loginInputSchema,
+  changePasswordInput,
+  forgotPasswordInput,
+  resetPasswordInput,
   registerInputSchema,
   resendVerificationInputSchema,
   verifyEmailInputSchema,
@@ -27,22 +30,28 @@ export async function registerController(
   try {
     const result = await authService.registerUser(data);
 
-    return sendSuccess(reply, 201, "Account created. Check your inbox to verify your email.", {
-      user: result.user,
-      avatarSeed: result.avatarSeed,
-      avatarUrl : `https://api.dicebear.com/11.x/glyphs/svg?seed=${result.avatarSeed}&flip=none&borderRadius=50&backgroundColorFill=linear`
-    });
+    return sendSuccess(
+      reply,
+      201,
+      "Account created. Check your inbox to verify your email.",
+      {
+        user: result.user,
+        avatarSeed: result.avatarSeed,
+        avatarUrl: `https://api.dicebear.com/11.x/glyphs/svg?seed=${result.avatarSeed}&flip=none&borderRadius=50&backgroundColorFill=linear`,
+      },
+    );
   } catch (error: unknown) {
-    if (
-      error instanceof Error && "code" in error && error.code === "P2002"
-    ) {
+    if (error instanceof Error && "code" in error && error.code === "P2002") {
       return sendError(reply, 409, "An account with this email already exists");
     }
     throw error;
   }
 }
 
-export async function verifyEmailController(request: FastifyRequest, reply: FastifyReply) {
+export async function verifyEmailController(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
   const data = validateData(verifyEmailInputSchema, request.body, reply);
   if (!data) return;
 
@@ -54,7 +63,10 @@ export async function verifyEmailController(request: FastifyRequest, reply: Fast
   try {
     await sendWelcomeEmail(result.user.email, result.user.name);
   } catch {
-    request.log.error({ userId: result.user.id }, "Unable to send welcome email");
+    request.log.error(
+      { userId: result.user.id },
+      "Unable to send welcome email",
+    );
   }
 
   setSessionCookie(reply, result.token);
@@ -64,12 +76,19 @@ export async function verifyEmailController(request: FastifyRequest, reply: Fast
   });
 }
 
-export async function resendVerificationController(request: FastifyRequest, reply: FastifyReply) {
+export async function resendVerificationController(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
   const data = validateData(resendVerificationInputSchema, request.body, reply);
   if (!data) return;
 
   await authService.resendVerification(data.email);
-  return sendSuccess(reply, 200, "If your account needs verification, check your inbox for a link.");
+  return sendSuccess(
+    reply,
+    200,
+    "If your account needs verification, check your inbox for a link.",
+  );
 }
 
 export async function loginController(
@@ -158,3 +177,43 @@ export async function logoutAllController(
   }
 }
 
+export async function forgotPasswordController(
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const parsed = validateData(forgotPasswordInput, request.body, reply);
+
+  if (!parsed) return;
+
+  try {
+    await authService.forgotPassword(parsed.email);
+  } catch {
+    request.log.error("Unable to process password reset request");
+  }
+
+  return sendSuccess(
+    reply,
+    200,
+    "If an account exists with this email, you will receive a password reset link",
+  );
+}
+
+export async function resetPasswordController(request: FastifyRequest, reply: FastifyReply) {
+  const parsed = validateData(resetPasswordInput, request.body, reply);
+  if (!parsed) return;
+
+  await authService.resetPassword(parsed.token, parsed.newPassword);
+  clearSessionCookie(reply);
+  return sendSuccess(reply, 200, "Password reset successfully. Please log in again");
+}
+
+export async function changePasswordController(request: FastifyRequest, reply: FastifyReply) {
+  const sessionToken = request.cookies[SESSION_COOKIE_NAME];
+  if (!request.auth || !sessionToken) return sendError(reply, 401, "Unauthorized");
+
+  const parsed = validateData(changePasswordInput, request.body, reply);
+  if (!parsed) return;
+
+  await authService.changePassword(request.auth, sessionToken, parsed.currentPassword, parsed.newPassword);
+  return sendSuccess(reply, 200, "Password Change successfully");
+}

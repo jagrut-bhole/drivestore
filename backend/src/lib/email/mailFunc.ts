@@ -43,3 +43,23 @@ export function sendWelcomeEmail(to: string, name: string) {
     ].join("\n\n"),
   });
 }
+
+export function sendPasswordResetEmail(
+  to: string,
+  name: string,
+  token: string
+) {
+  const url = new URL("/reset-password", appConfig.clientUrl);
+  url.searchParams.set("token", token);
+
+  return sendEmail({
+    to,
+    subject: "Reset your DriveStore password",
+    text: [
+      `Hi ${name || "there"},`,
+      "Use the link below to choose a new password for your DriveStore account.",
+      url.toString(),
+      "This link expires in 15 minutes. If you didn't request a password reset, you can ignore this email.",
+    ].join("\n\n"),
+  });
+}
