@@ -27,6 +27,7 @@ export const userService = {
         quotaTotal: account.quotaTotal?.toString() ?? null,
         quotaUsed: account.quotaUsed?.toString() ?? null,
       })),
+      projects: user.projects
     };
   },
 
@@ -69,7 +70,6 @@ export const userService = {
     }
 
     return await userRepository.updateProfile(userId, {
-      email: payload.email,
       emailVerified: false,
     });
   },
@@ -125,7 +125,7 @@ export const userService = {
 
     const client = makeOAuthCLient();
 
-    const googleAccount = await driveRepositery.findByUserId(userId);
+    const googleAccount = await userRepository.findDriveByUserId(userId);
 
     if (googleAccount?.refreshTokenEnc) {
       await client.revokeToken(googleAccount.refreshTokenEnc);

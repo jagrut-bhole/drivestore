@@ -98,35 +98,6 @@ export async function updateEmail(
   }
 }
 
-export async function updatePassword(
-  request: FastifyRequest,
-  reply: FastifyReply,
-) {
-  const userId = request.auth?.id;
-
-  if (!userId) {
-    return sendError(reply, 401, "Unauthorized!!");
-  }
-
-  const parsed = validateData(passwordCheckSchema, request.body, reply);
-
-  if (!parsed) return;
-
-  try {
-    const result = await userService.updatePassword(userId, parsed);
-
-    if (!result) return;
-
-    return sendSuccess(reply, 200, "Password changed successfully!!");
-  } catch (error: unknown) {
-    request.log.error(error);
-
-    if (error instanceof AppError) {
-      return sendError(reply, error.statusCode, error.message);
-    }
-  }
-}
-
 export async function deleteUser(
   request: FastifyRequest,
   reply: FastifyReply
@@ -142,9 +113,7 @@ export async function deleteUser(
   if (!parsed) return;
 
   try {
-    const result = await userService.deleteAccount(userId, parsed);
-
-    if (!result) return;
+    await userService.deleteAccount(userId, parsed);
 
     return sendSuccess(reply, 204, "Account Deleted Successfully!!");
   } catch (error: unknown) {
