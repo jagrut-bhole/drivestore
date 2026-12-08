@@ -1,12 +1,6 @@
-
 import type { FastifyReply } from "fastify";
 
-export function sendSuccess<T>(
-  reply: FastifyReply,
-  statusCode: number,
-  message: string,
-  data?: T,
-) {
+export function sendSuccess<T>(reply: FastifyReply, statusCode: number, message: string, data?: T) {
   return reply.status(statusCode).send({
     success: true,
     message,
@@ -24,8 +18,7 @@ export function sendError(
   return reply.status(statusCode).send({
     success: false,
     message,
-    error:
-      error instanceof Error ? error.message : error ? String(error) : null,
+    error: error instanceof Error ? error.message : error ? String(error) : null,
     data: null,
   });
 }

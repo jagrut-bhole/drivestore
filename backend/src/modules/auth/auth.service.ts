@@ -49,25 +49,18 @@ export const authService = {
   },
 
   verifyEmail: async (token: string, context: AuthContext) => {
-    const result = await authRepositery.verifyEmail(
-      hashToken(token),
-      (userId, tx) => createSession({ userId, ...context }, tx),
+    const result = await authRepositery.verifyEmail(hashToken(token), (userId, tx) =>
+      createSession({ userId, ...context }, tx),
     );
     if (!result) {
-      throw new AppError(
-        "This verification link is invalid, expired, or already used.",
-        400,
-      );
+      throw new AppError("This verification link is invalid, expired, or already used.", 400);
     }
     return { user: result.user, ...result.sessionResult };
   },
 
   resendVerification: async (email: string) => {
     const { token, ...verification } = makeEmailVerification();
-    const user = await authRepositery.replaceEmailVerification(
-      email,
-      verification,
-    );
+    const user = await authRepositery.replaceEmailVerification(email, verification);
     if (!user) return;
 
     try {
@@ -90,10 +83,7 @@ export const authService = {
       throw new ForbiddenError("Your account is currently unavailable");
     }
 
-    const isPasswordValid = await verifyPassword(
-      input.password,
-      account.passwordHash,
-    );
+    const isPasswordValid = await verifyPassword(input.password, account.passwordHash);
 
     if (!isPasswordValid) {
       throw new UnauthorizedError("Invalid email or password");

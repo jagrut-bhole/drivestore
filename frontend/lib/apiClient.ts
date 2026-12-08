@@ -10,13 +10,14 @@ export async function apiClient<T>(
     throw new Error("NEXT_PUBLIC_API_URL is not configured");
   }
 
+  const headers = new Headers(options.headers);
+  if (options.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
 
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
+    headers,
     credentials: "include",
   });
 

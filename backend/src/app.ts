@@ -36,9 +36,7 @@ export async function buildServer() {
   if (env.NODE_ENV === "development") {
     fastify.addHook("onRequest", async (request) => {
       console.log("Incoming Request:", request.method, request.url);
-      console.log(
-        `Final URL: ${request.protocol}://${request.hostname}${request.url}`,
-      );
+      console.log(`Final URL: ${request.protocol}://${request.hostname}${request.url}`);
     });
   }
 

@@ -14,9 +14,7 @@ const startServer = async () => {
       host: HOST,
     });
 
-    server.log.info(
-      `DriveStore backend running on port http://localhost:${PORT}`,
-    );
+    server.log.info(`DriveStore backend running on port http://localhost:${PORT}`);
     server.log.info(`Swagger: https://localhost:${PORT}/documentation`);
   } catch (error) {
     server.log.error(error);

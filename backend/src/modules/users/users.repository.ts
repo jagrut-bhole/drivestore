@@ -142,8 +142,8 @@ export const userRepository = {
 
       await tx.driveAccount.deleteMany({
         where: {
-          userId
-        }
+          userId,
+        },
       });
     });
   },
@@ -156,6 +156,36 @@ export const userRepository = {
       select: {
         id: true,
         refreshTokenEnc: true,
+      },
+    });
+  },
+
+  activeSession: async (tokenHash: string) => {
+    return prisma.session.findMany({
+      where: {
+        tokenHash,
+        revokedAt: null,
+      },
+      select: {
+        id: true,
+        createdAt: true,
+        ipAddress: true,
+        lastActivityAt: true,
+        expiresAt: true,
+        userAgent: true,
+      },
+    });
+  },
+
+  deleteSession: async (tokenHash: string) => {
+    const now = new Date();
+
+    return prisma.session.update({
+      where: {
+        tokenHash,
+      },
+      data: {
+        revokedAt: now,
       },
     });
   },

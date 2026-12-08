@@ -40,7 +40,8 @@ export const resendVerificationInputSchema = loginInputSchema.pick({ email: true
 
 export const forgotPasswordInput = resendVerificationInputSchema;
 
-const newPassword = z.string()
+const newPassword = z
+  .string()
   .min(12, "Password must contain at least 12 characters")
   .refine((password) => Buffer.byteLength(password, "utf8") <= 72, {
     message: "Password cannot exceed 72 UTF-8 bytes",
@@ -82,14 +83,7 @@ export const userSchema = {
       format: "date-time",
     },
   },
-  required: [
-    "id",
-    "name",
-    "email",
-    "emailVerified",
-    "status",
-    "createdAt",
-  ],
+  required: ["id", "name", "email", "emailVerified", "status", "createdAt"],
 };
 
 export const sessionSchema = {

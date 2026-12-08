@@ -8,12 +8,7 @@ export async function corsPlugin(app: FastifyInstance) {
     credentials: true,
     maxAge: 600,
     exposedHeaders: ["Content-Length"],
-    allowedHeaders: [
-      "Content-Type",
-      "Authorization",
-      "Cookie",
-      "x-requested-with",
-    ],
+    allowedHeaders: ["Content-Type", "Authorization", "Cookie", "x-requested-with"],
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   });
 }

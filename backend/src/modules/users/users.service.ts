@@ -1,15 +1,9 @@
 import { ConflictError } from "@/common/errors/ConflictError";
 import { userRepository } from "./users.repository";
 import { NotFoundError } from "@/common/errors/NotFoundError";
-import type {
-  UpdateEmailInput,
-  PasswordCheckInput,
-  UpdateProfileInput,
-} from "./users.types";
+import type { UpdateEmailInput, PasswordCheckInput, UpdateProfileInput } from "./users.types";
 import { hashPassword, verifyPassword } from "@/common/utils/password";
 import { UnauthorizedError } from "@/common/errors/UnauthorizedError";
-import { driveRepositery } from "../drive/drive.repositery";
-import { google } from "googleapis";
 import { makeOAuthCLient } from "@/lib/google";
 
 export const userService = {
@@ -27,7 +21,7 @@ export const userService = {
         quotaTotal: account.quotaTotal?.toString() ?? null,
         quotaUsed: account.quotaUsed?.toString() ?? null,
       })),
-      projects: user.projects
+      projects: user.projects,
     };
   },
 
@@ -54,10 +48,7 @@ export const userService = {
       throw new UnauthorizedError("Password authentication unavailable");
     }
 
-    const isPasswordValid = await verifyPassword(
-      payload.password,
-      account.passwordHash,
-    );
+    const isPasswordValid = await verifyPassword(payload.password, account.passwordHash);
 
     if (!isPasswordValid) {
       throw new UnauthorizedError("Invalid Password");
@@ -87,10 +78,7 @@ export const userService = {
       throw new UnauthorizedError("Password authentication unavailable");
     }
 
-    const isPasswordValid = await verifyPassword(
-      payload.password,
-      account.passwordHash,
-    );
+    const isPasswordValid = await verifyPassword(payload.password, account.passwordHash);
 
     if (!isPasswordValid) {
       throw new UnauthorizedError("Invalid Password");
@@ -114,10 +102,7 @@ export const userService = {
       throw new UnauthorizedError("Password authentication unavailable");
     }
 
-    const isPasswordValid = await verifyPassword(
-      payload.password,
-      account.passwordHash,
-    );
+    const isPasswordValid = await verifyPassword(payload.password, account.passwordHash);
 
     if (!isPasswordValid) {
       throw new UnauthorizedError("Invalid Password");
@@ -132,5 +117,13 @@ export const userService = {
     }
 
     return await userRepository.deleteAccount(userId);
+  },
+
+  activeSessions: async (tokenHash: string) => {
+    return await userRepository.activeSession(tokenHash);
+  },
+
+  deleteSingleSession: async (tokenHash: string) => {
+    return await userRepository.deleteSession(tokenHash);
   },
 };

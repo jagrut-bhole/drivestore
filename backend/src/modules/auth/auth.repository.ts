@@ -23,10 +23,7 @@ function createVerification(
   });
 }
 
-async function lockVerificationUser(
-  tx: Prisma.TransactionClient,
-  email: string,
-) {
+async function lockVerificationUser(tx: Prisma.TransactionClient, email: string) {
   // Serialize resend and verification for the same account.
   await tx.$queryRaw`
     SELECT id
@@ -77,11 +74,13 @@ async function updatePasswordAndRevokeSessions(
     where: {
       userId,
       revokedAt: null,
-      ...(keepSessionId ? {
-        id: {
-          not: keepSessionId
-        }
-      } : {}),
+      ...(keepSessionId
+        ? {
+            id: {
+              not: keepSessionId,
+            },
+          }
+        : {}),
     },
     data: {
       revokedAt: now,
@@ -122,10 +121,7 @@ export const authRepositery = {
     });
   },
 
-  createUserWithCredentials: async (
-    data: CreateUserData,
-    verification: VerificationData,
-  ) => {
+  createUserWithCredentials: async (data: CreateUserData, verification: VerificationData) => {
     return prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
         data: {
@@ -156,10 +152,7 @@ export const authRepositery = {
     });
   },
 
-  replaceEmailVerification: async (
-    email: string,
-    verification: VerificationData,
-  ) => {
+  replaceEmailVerification: async (email: string, verification: VerificationData) => {
     return prisma.$transaction(async (tx) => {
       const user = await lockVerificationUser(tx, email);
       if (!user || user.emailVerified || user.status !== "ACTIVE") return null;
@@ -297,10 +290,7 @@ export const authRepositery = {
     });
   },
 
-  createPasswordReset: async (
-    email: string,
-    verification: VerificationData,
-  ) => {
+  createPasswordReset: async (email: string, verification: VerificationData) => {
     return prisma.$transaction(async (tx) => {
       const user = await lockVerificationUser(tx, email);
       if (!user || user.status !== "ACTIVE" || !user.emailVerified) return null;
@@ -310,35 +300,35 @@ export const authRepositery = {
           userId: user.id,
           providerId: "credentials",
           passwordHash: {
-            not: null
+            not: null,
           },
         },
         select: {
-          id: true
+          id: true,
         },
       });
-      
+
       if (!account) return null;
 
       const now = new Date();
-      
+
       const scope = {
         identifier: `${user.id}:${user.email}`,
         type: passwordResetType,
       } as const;
-      
+
       const recent = await tx.verification.findFirst({
         where: {
           ...scope,
           createdAt: {
-            gt: new Date(now.getTime() - 60_000)
+            gt: new Date(now.getTime() - 60_000),
           },
         },
         select: {
-          id: true
+          id: true,
         },
       });
-      
+
       if (recent) return null;
 
       await tx.verification.updateMany({
@@ -346,18 +336,18 @@ export const authRepositery = {
           ...scope,
           usedAt: null,
           expiresAt: {
-            gt: now
-          }
+            gt: now,
+          },
         },
         data: {
-          expiresAt: now
+          expiresAt: now,
         },
       });
       await tx.verification.create({
         data: {
           ...scope,
-          ...verification
-        }
+          ...verification,
+        },
       });
       return user;
     });
@@ -367,33 +357,27 @@ export const authRepositery = {
     return prisma.$transaction(async (tx) => {
       const reset = await tx.verification.findUnique({
         where: {
-          tokenHash
-        }
+          tokenHash,
+        },
       });
-      if (!reset || reset.type !== passwordResetType || reset.usedAt)
-        return false;
-      
+      if (!reset || reset.type !== passwordResetType || reset.usedAt) return false;
+
       const [userId, email] = reset.identifier.split(":");
       if (!userId || !email) return false;
 
       const user = await lockVerificationUser(tx, email);
-      if (
-        user?.id !== userId ||
-        !user.emailVerified ||
-        user.status !== "ACTIVE"
-      )
-        return false;
+      if (user?.id !== userId || !user.emailVerified || user.status !== "ACTIVE") return false;
 
       const account = await tx.account.findFirst({
         where: {
           userId,
           providerId: "credentials",
           passwordHash: {
-            not: null
+            not: null,
           },
         },
         select: {
-          id: true
+          id: true,
         },
       });
       if (!account) return false;
@@ -404,22 +388,16 @@ export const authRepositery = {
           id: reset.id,
           usedAt: null,
           expiresAt: {
-            gt: now
-          }
+            gt: now,
+          },
         },
         data: {
-          usedAt: now
+          usedAt: now,
         },
       });
       if (claimed.count !== 1) return false;
 
-      await updatePasswordAndRevokeSessions(
-        tx,
-        userId,
-        account.id,
-        passwordHash,
-        now,
-      );
+      await updatePasswordAndRevokeSessions(tx, userId, account.id, passwordHash, now);
       return true;
     });
   },

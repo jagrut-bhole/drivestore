@@ -2,17 +2,12 @@ import type { FastifyRequest, FastifyReply } from "fastify";
 import { sendError, sendSuccess } from "@/common/utils/responseHandler";
 import { userService } from "./users.service";
 import { validateData } from "@/common/utils/validateData";
-import {
-  updateProfileSchema,
-  updateEmailSchema,
-  passwordCheckSchema,
-} from "./users.schema";
+import { updateProfileSchema, updateEmailSchema, passwordCheckSchema } from "./users.schema";
 import { AppError } from "@/common/errors/AppError";
+import { SESSION_COOKIE_NAME } from "@/common/constants/auth.constants";
+import { hashToken } from "@/common/utils/crypto";
 
-export async function getMe(
-  request: FastifyRequest,
-  reply: FastifyReply
-) {
+export async function getMe(request: FastifyRequest, reply: FastifyReply) {
   const userId = request.auth?.id;
 
   if (!userId) {
@@ -22,12 +17,7 @@ export async function getMe(
   try {
     const result = await userService.getUserDetails(userId);
 
-    return sendSuccess(
-      reply,
-      200,
-      "UserProfile Fetched successfully!!",
-      result,
-    );
+    return sendSuccess(reply, 200, "UserProfile Fetched successfully!!", result);
   } catch (error: unknown) {
     request.log.error(error);
 
@@ -37,10 +27,7 @@ export async function getMe(
   }
 }
 
-export async function updateBasicDetail(
-  request: FastifyRequest,
-  reply: FastifyReply,
-) {
+export async function updateBasicDetail(request: FastifyRequest, reply: FastifyReply) {
   const userId = request.auth?.id;
 
   if (!userId) {
@@ -66,10 +53,7 @@ export async function updateBasicDetail(
   }
 }
 
-export async function updateEmail(
-  request: FastifyRequest,
-  reply: FastifyReply,
-) {
+export async function updateEmail(request: FastifyRequest, reply: FastifyReply) {
   const userId = request.auth?.id;
 
   if (!userId) {
@@ -85,11 +69,7 @@ export async function updateEmail(
 
     if (!result) return;
 
-    return sendSuccess(
-      reply,
-      202,
-      "Email change request accepted but pending verification",
-    );
+    return sendSuccess(reply, 202, "Email change request accepted but pending verification");
   } catch (error: unknown) {
     request.log.error(error);
     if (error instanceof AppError) {
@@ -98,10 +78,7 @@ export async function updateEmail(
   }
 }
 
-export async function deleteUser(
-  request: FastifyRequest,
-  reply: FastifyReply
-) {
+export async function deleteUser(request: FastifyRequest, reply: FastifyReply) {
   const userId = request.auth?.id;
 
   if (!userId) {
@@ -122,5 +99,39 @@ export async function deleteUser(
     if (error instanceof AppError) {
       return sendError(reply, error.statusCode, error.message);
     }
+  }
+}
+
+export async function activeSession(request: FastifyRequest, reply: FastifyReply) {
+  const token = request.cookies[SESSION_COOKIE_NAME];
+
+  if (token) {
+    const tokenHash = hashToken(token);
+
+    const session = await userService.activeSessions(tokenHash);
+
+    return sendSuccess(
+      reply,
+      200,
+      session.length ? "Session fetched successfully!!" : "No sessions found!!",
+    );
+  } else {
+    return sendError(reply, 401, "Unauthorized!!");
+  }
+}
+
+export async function revokedSession(request: FastifyRequest, reply: FastifyReply) {
+  const tokenHash = request.cookies[SESSION_COOKIE_NAME];
+
+  const ipAddress = request.ip;
+
+  if (tokenHash) {
+    const result = await userService.deleteSingleSession(tokenHash);
+
+    if (result.ipAddress === ipAddress) {
+      return sendError(reply, 400, "Cannot Revoked Active Session!!");
+    }
+
+    return sendSuccess(reply, 200, "Session Deleted Successfully");
   }
 }

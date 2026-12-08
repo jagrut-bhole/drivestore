@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { DriveAccountStatus } from "@/generated/prisma/enums";
 import type { DriveDetailsUpsertInput } from "./drive.types";
+import { ConflictError, NotFoundError } from "@/common/errors";
 
 export const driveRepositery = {
   countConnectedDriveAccounts: async (userId: string) => {
@@ -8,10 +9,7 @@ export const driveRepositery = {
       where: {
         userId,
         status: {
-          in: [
-            DriveAccountStatus.ACTIVE,
-            DriveAccountStatus.NEEDS_RECONNECT,
-          ],
+          in: [DriveAccountStatus.ACTIVE, DriveAccountStatus.NEEDS_RECONNECT],
         },
       },
     });
@@ -25,35 +23,59 @@ export const driveRepositery = {
     });
   },
 
-  driveDetailsUpsert: async (data: DriveDetailsUpsertInput) => {
-    return prisma.driveAccount.upsert({
-      where: {
-        userId_googleSub: {
+  driveDetailsUpsert: async (data: DriveDetailsUpsertInput, maxAccounts: number) => {
+    return prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${data.googleSub}))::text`;
+      const users = await tx.$queryRaw<
+        unknown[]
+      >`SELECT id FROM "users" WHERE id = ${data.userId}::uuid AND status = 'ACTIVE' FOR UPDATE`;
+      if (!users.length) throw new NotFoundError("User not found");
+      const existing = await tx.driveAccount.findFirst({
+        where: { googleSub: data.googleSub, userId: data.userId },
+      });
+      const otherOwner = await tx.driveAccount.findFirst({
+        where: { googleSub: data.googleSub, userId: { not: data.userId } },
+      });
+      if (otherOwner)
+        throw new ConflictError("Drive account is already associated with another user");
+      if (
+        (!existing || existing.status === "DISCONNECT") &&
+        (await tx.driveAccount.count({
+          where: { userId: data.userId, status: { not: "DISCONNECT" } },
+        })) >= maxAccounts
+      )
+        throw new ConflictError("Drive account limit reached");
+
+      return tx.driveAccount.upsert({
+        where: {
+          userId_googleSub: {
+            userId: data.userId,
+            googleSub: data.googleSub,
+          },
+        },
+        create: {
           userId: data.userId,
           googleSub: data.googleSub,
+          googleEmail: data.googleEmail,
+          refreshTokenEnc: data.refreshToken,
+          scopes: data.scopes,
+          quotaUsed: data.quotaUsed,
+          quotaTotal: data.quotaTotal,
+          lastCheckedAt: new Date(),
+          status: data.status,
         },
-      },
-      create: {
-        userId: data.userId,
-        googleSub: data.googleSub,
-        googleEmail: data.googleEmail,
-        refreshTokenEnc: data.refreshToken,
-        scopes: data.scopes,
-        quotaUsed: data.quotaUsed,
-        quotaTotal: data.quotaTotal,
-        lastCheckedAt: new Date(),
-        status: data.status,
-      },
-      update: {
-        googleSub: data.googleSub,
-        googleEmail: data.googleEmail,
-        refreshTokenEnc: data.refreshToken,
-        scopes: data.scopes,
-        quotaUsed: data.quotaUsed,
-        quotaTotal: data.quotaTotal,
-        lastCheckedAt: new Date(),
-        status: data.status,
-      },
+        update: {
+          googleSub: data.googleSub,
+          googleEmail: data.googleEmail,
+          refreshTokenEnc: data.refreshToken,
+          scopes: data.scopes,
+          quotaUsed: data.quotaUsed,
+          quotaTotal: data.quotaTotal,
+          lastCheckedAt: new Date(),
+          status: data.status,
+        },
+        select: { id: true, googleEmail: true },
+      });
     });
   },
 
@@ -97,7 +119,7 @@ export const driveRepositery = {
       where: {
         id: data.driveId,
         user: {
-          id: data.userId
+          id: data.userId,
         },
         status: DriveAccountStatus.ACTIVE,
       },
@@ -110,19 +132,31 @@ export const driveRepositery = {
   },
 
   disconnectDriveAccount: async (userId: string, driveId: string) => {
-    return prisma.driveAccount.updateMany({
-      where: {
-        id: driveId,
-        userId,
-        status: {
-          not: DriveAccountStatus.DISCONNECT,
+    return prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "driveAccounts" WHERE id = ${driveId}::uuid AND "userId" = ${userId}::uuid FOR UPDATE`;
+      if (
+        await tx.projectDrive.count({
+          where: { driveAccountId: driveId, driveAccount: { userId } },
+        })
+      ) {
+        throw new ConflictError(
+          "Detach this Drive account from all projects before disconnecting it",
+        );
+      }
+      return tx.driveAccount.updateMany({
+        where: {
+          id: driveId,
+          userId,
+          status: {
+            not: DriveAccountStatus.DISCONNECT,
+          },
         },
-      },
-      data: {
-        status: DriveAccountStatus.DISCONNECT,
-        refreshTokenEnc: null,
-        scopes: [],
-      },
+        data: {
+          status: DriveAccountStatus.DISCONNECT,
+          refreshTokenEnc: null,
+          scopes: [],
+        },
+      });
     });
   },
 
@@ -140,8 +174,8 @@ export const driveRepositery = {
   findByUserId: async (userId: string) => {
     return prisma.driveAccount.findFirst({
       where: {
-        userId: userId
-      }
-    })
-  }
+        userId: userId,
+      },
+    });
+  },
 };

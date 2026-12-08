@@ -44,11 +44,7 @@ export function sendWelcomeEmail(to: string, name: string) {
   });
 }
 
-export function sendPasswordResetEmail(
-  to: string,
-  name: string,
-  token: string
-) {
+export function sendPasswordResetEmail(to: string, name: string, token: string) {
   const url = new URL("/reset-password", appConfig.clientUrl);
   url.searchParams.set("token", token);
 

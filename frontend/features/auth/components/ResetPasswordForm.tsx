@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { apiClient } from "@/lib/apiClient";
+import { useSessionStore } from "@/stores/session.store";
 
 export function ResetPasswordForm() {
   const token = useSearchParams().get("token");
@@ -12,7 +13,10 @@ export function ResetPasswordForm() {
       method: "POST",
       body: JSON.stringify({ token, newPassword }),
     }),
-    onSuccess: () => queryClient.removeQueries({ queryKey: ["auth"] }),
+    onSuccess: () => {
+      useSessionStore.getState().setUser(null);
+      queryClient.removeQueries();
+    },
   });
 
   return (

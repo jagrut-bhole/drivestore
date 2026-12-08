@@ -5,8 +5,8 @@ import type { CreateSessionInput } from "./session.types";
 export async function createSessionForUser(
   data: CreateSessionInput,
   calData: {
-    tokenHash: string,
-    expiresAt: Date
+    tokenHash: string;
+    expiresAt: Date;
   },
   db: Prisma.TransactionClient = prisma,
 ) {
@@ -16,13 +16,13 @@ export async function createSessionForUser(
       ipAddress: data.ipAddress,
       userAgent: data.userAgent,
       tokenHash: calData.tokenHash,
-      expiresAt: calData.expiresAt
+      expiresAt: calData.expiresAt,
     },
     select: {
       id: true,
       userId: true,
       expiresAt: true,
-      createdAt: true
-    }
+      createdAt: true,
+    },
   });
 }

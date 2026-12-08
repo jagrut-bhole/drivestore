@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { authApi } from "../api/auth.api";
+import { useSessionStore } from "@/stores/session.store";
 
 export const AUTH_KEY = ["auth", "me"];
 
@@ -22,6 +23,7 @@ export function useLogout() {
     mutationFn: authApi.logout,
 
     onSuccess: async () => {
+      useSessionStore.getState().setUser(null);
       queryClient.clear();
 
     }

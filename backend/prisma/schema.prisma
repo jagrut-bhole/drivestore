@@ -147,9 +147,18 @@ model Project {
 
   allowedOrigins String[] @default([])
   maxUploadBytes BigInt?
+  deletedAt     DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  description         String?
+  allowedContentTypes String[] @default([])
+  allowOverwrite      Boolean  @default(true)
+  storageLimitBytes   BigInt?
+  rateLimitPerMinute  Int?
+  usedBytes           BigInt   @default(0)  // updated on commit and delete
+  objectCount         Int      @default(0)
 
   drives  ProjectDrive[]
   apiKeys ApiKeys[]

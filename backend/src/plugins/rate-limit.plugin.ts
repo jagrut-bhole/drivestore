@@ -12,7 +12,11 @@ const rateLimitPlugin = fp(
       timeWindow: "1 minute",
 
       errorResponseBuilder: (_request, context) =>
-        new AppError("Too many requests. Please try again later.", context.statusCode, "RATE_LIMITED"),
+        new AppError(
+          "Too many requests. Please try again later.",
+          context.statusCode,
+          "RATE_LIMITED",
+        ),
     });
   },
   {

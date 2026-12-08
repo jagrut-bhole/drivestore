@@ -17,10 +17,7 @@ import { AppError } from "@/common/errors/AppError";
 import { SESSION_COOKIE_NAME } from "@/common/constants/auth.constants";
 import { hashToken } from "@/common/utils/crypto";
 
-export async function registerController(
-  request: FastifyRequest,
-  reply: FastifyReply,
-) {
+export async function registerController(request: FastifyRequest, reply: FastifyReply) {
   const body = request.body;
 
   const data = validateData(registerInputSchema, body, reply);
@@ -30,16 +27,11 @@ export async function registerController(
   try {
     const result = await authService.registerUser(data);
 
-    return sendSuccess(
-      reply,
-      201,
-      "Account created. Check your inbox to verify your email.",
-      {
-        user: result.user,
-        avatarSeed: result.avatarSeed,
-        avatarUrl: `https://api.dicebear.com/11.x/glyphs/svg?seed=${result.avatarSeed}&flip=none&borderRadius=50&backgroundColorFill=linear`,
-      },
-    );
+    return sendSuccess(reply, 201, "Account created. Check your inbox to verify your email.", {
+      user: result.user,
+      avatarSeed: result.avatarSeed,
+      avatarUrl: `https://api.dicebear.com/11.x/glyphs/svg?seed=${result.avatarSeed}&flip=none&borderRadius=50&backgroundColorFill=linear`,
+    });
   } catch (error: unknown) {
     if (error instanceof Error && "code" in error && error.code === "P2002") {
       return sendError(reply, 409, "An account with this email already exists");
@@ -48,10 +40,7 @@ export async function registerController(
   }
 }
 
-export async function verifyEmailController(
-  request: FastifyRequest,
-  reply: FastifyReply,
-) {
+export async function verifyEmailController(request: FastifyRequest, reply: FastifyReply) {
   const data = validateData(verifyEmailInputSchema, request.body, reply);
   if (!data) return;
 
@@ -63,10 +52,7 @@ export async function verifyEmailController(
   try {
     await sendWelcomeEmail(result.user.email, result.user.name);
   } catch {
-    request.log.error(
-      { userId: result.user.id },
-      "Unable to send welcome email",
-    );
+    request.log.error({ userId: result.user.id }, "Unable to send welcome email");
   }
 
   setSessionCookie(reply, result.token);
@@ -76,10 +62,7 @@ export async function verifyEmailController(
   });
 }
 
-export async function resendVerificationController(
-  request: FastifyRequest,
-  reply: FastifyReply,
-) {
+export async function resendVerificationController(request: FastifyRequest, reply: FastifyReply) {
   const data = validateData(resendVerificationInputSchema, request.body, reply);
   if (!data) return;
 
@@ -91,10 +74,7 @@ export async function resendVerificationController(
   );
 }
 
-export async function loginController(
-  request: FastifyRequest,
-  reply: FastifyReply,
-) {
+export async function loginController(request: FastifyRequest, reply: FastifyReply) {
   const body = request.body;
 
   const data = validateData(loginInputSchema, body, reply);
@@ -123,10 +103,7 @@ export async function loginController(
   }
 }
 
-export async function logoutController(
-  request: FastifyRequest,
-  reply: FastifyReply,
-) {
+export async function logoutController(request: FastifyRequest, reply: FastifyReply) {
   try {
     const token = request.cookies[SESSION_COOKIE_NAME];
 
@@ -151,10 +128,7 @@ export async function logoutController(
   }
 }
 
-export async function logoutAllController(
-  request: FastifyRequest,
-  reply: FastifyReply,
-) {
+export async function logoutAllController(request: FastifyRequest, reply: FastifyReply) {
   try {
     const userId = request.auth?.id;
 
@@ -177,10 +151,7 @@ export async function logoutAllController(
   }
 }
 
-export async function forgotPasswordController(
-  request: FastifyRequest,
-  reply: FastifyReply,
-) {
+export async function forgotPasswordController(request: FastifyRequest, reply: FastifyReply) {
   const parsed = validateData(forgotPasswordInput, request.body, reply);
 
   if (!parsed) return;
@@ -214,6 +185,11 @@ export async function changePasswordController(request: FastifyRequest, reply: F
   const parsed = validateData(changePasswordInput, request.body, reply);
   if (!parsed) return;
 
-  await authService.changePassword(request.auth, sessionToken, parsed.currentPassword, parsed.newPassword);
+  await authService.changePassword(
+    request.auth,
+    sessionToken,
+    parsed.currentPassword,
+    parsed.newPassword,
+  );
   return sendSuccess(reply, 200, "Password Change successfully");
 }

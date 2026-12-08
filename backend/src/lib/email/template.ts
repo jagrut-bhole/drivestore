@@ -1,7 +1,4 @@
-export function getEmailVerificationHtml(
-  name: string,
-  verificationUrl: string,
-) {
+export function getEmailVerificationHtml(name: string, verificationUrl: string) {
   return `
       <!DOCTYPE html>
       <html>

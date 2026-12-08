@@ -15,8 +15,8 @@ export function generateVerificationToken() {
 
   return {
     token,
-    tokenHash
-  }
+    tokenHash,
+  };
 }
 
 export function generateToken(bytes = 32): string {
@@ -64,15 +64,14 @@ export function googleDecrypt(payload: string): string {
 
   decipher.setAuthTag(authTag);
 
-  return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString(
-    "utf8",
-  );
+  return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf8");
 }
 
-export function signState(userId: string) {
+export function signState(userId: string, reconnect?: string) {
   const body = Buffer.from(
     JSON.stringify({
       userId,
+      reconnect,
       exp: Date.now() + 10 * 60_000,
       n: randomBytes(16).toString("hex"),
     }),
@@ -85,7 +84,7 @@ export function signState(userId: string) {
   return `${body}.${signature}`;
 }
 
-export function verifyState(state: string): { userId: string } | null {
+export function verifyState(state: string): { userId: string; reconnect?: string } | null {
   try {
     const parts = state.split(".");
 
@@ -111,6 +110,7 @@ export function verifyState(state: string): { userId: string } | null {
     if (
       typeof data.userId !== "string" ||
       !data.userId ||
+      (data.reconnect !== undefined && typeof data.reconnect !== "string") ||
       typeof data.exp !== "number" ||
       data.exp <= Date.now()
     ) {
@@ -119,6 +119,7 @@ export function verifyState(state: string): { userId: string } | null {
 
     return {
       userId: data.userId,
+      ...(data.reconnect ? { reconnect: data.reconnect } : {}),
     };
   } catch (error: unknown) {
     console.error(error);

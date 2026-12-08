@@ -80,24 +80,28 @@ test("change-password checks the current password and passes the requesting sess
   spyOn(authRepositery, "findCredentialsAccount").mockResolvedValue({
     ...user,
     emailVerified: true,
-    accounts: [{
-      id: "account-id",
-      providerId: "credentials",
-      providerAccountId: user.email,
-      passwordHash,
-    }],
+    accounts: [
+      {
+        id: "account-id",
+        providerId: "credentials",
+        providerAccountId: user.email,
+        passwordHash,
+      },
+    ],
   });
   const change = spyOn(authRepositery, "changePassword").mockResolvedValue(true);
-  await expect(authService.changePassword(
-    user, sessionToken, "incorrect-password", "a-new-long-password",
-  )).rejects.toThrow("Current password is incorrect");
+  await expect(
+    authService.changePassword(user, sessionToken, "incorrect-password", "a-new-long-password"),
+  ).rejects.toThrow("Current password is incorrect");
   expect(change).not.toHaveBeenCalled();
   await authService.changePassword(user, sessionToken, currentPassword, "a-new-long-password");
-  expect(change).toHaveBeenCalledWith(expect.objectContaining({
-    userId: user.id,
-    sessionTokenHash: hashToken(sessionToken),
-    currentPasswordHash: passwordHash,
-  }));
+  expect(change).toHaveBeenCalledWith(
+    expect.objectContaining({
+      userId: user.id,
+      sessionTokenHash: hashToken(sessionToken),
+      currentPasswordHash: passwordHash,
+    }),
+  );
 });
 
 test("registration returns the user and leaves the browser signed out", async () => {
@@ -152,12 +156,14 @@ test("unverified credentials and an invalid verification link cannot start a ses
   const password = "a-long-password";
   spyOn(authRepositery, "findCredentialsAccount").mockResolvedValue({
     ...user,
-    accounts: [{
-      id: "account-id",
-      providerId: "credentials",
-      providerAccountId: user.email,
-      passwordHash: await hashPassword(password),
-    }],
+    accounts: [
+      {
+        id: "account-id",
+        providerId: "credentials",
+        providerAccountId: user.email,
+        passwordHash: await hashPassword(password),
+      },
+    ],
   });
   spyOn(authRepositery, "verifyEmail").mockResolvedValue(null);
 
