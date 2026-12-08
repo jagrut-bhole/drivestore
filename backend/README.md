@@ -82,16 +82,4 @@ These endpoints require the project owner's session cookie.
 - `storageLimitBytes` accepts a byte count or `null` to clear the project cap. A non-null cap requires a Drive attachment with known cached quota, covers current project usage, and cannot exceed cached Drive free space.
 - `rateLimitPerMinute` is a positive per-project request ceiling in addition to the caller's per-key ceiling. Use `null` to clear it.
 
-Byte counts can be submitted as safe JSON integers or decimal strings. Byte counts
-in responses are strings. Statistics default to `24h` and include the current
-UTC bucket. The 24-hour range groups by hour, and the longer ranges group by UTC
-day. Empty buckets contain zeroes.
 
-The object data API is absent from this checkout. The shared project data policy
-is ready for its handlers to call with the actual request's `Origin` header,
-per-minute request counts, and upload metadata. Apply the origin check after
-API-key authentication on the actual request. CORS preflight has no API key.
-The dashboard's cookie-authenticated CORS policy remains separate.
-
-Apply the pending `added_project_settings_constraints` migration before using
-these endpoints.
