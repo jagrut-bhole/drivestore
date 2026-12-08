@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { authApi } from "../api/auth.api";
+import { useSessionStore } from "@/stores/session.store";
 
 export const AUTH_KEY = ["auth", "me"];
 
@@ -11,26 +12,8 @@ export function useCurrentUser() {
   });
 }
 
-export function useLogin() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: authApi.login,
-
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: AUTH_KEY,
-      });
-    },
-  });
-}
-
 export function useRegister() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: authApi.register,
-    onSuccess: async () => queryClient.invalidateQueries({ queryKey: AUTH_KEY }),
-  });
+  return useMutation({ mutationFn: authApi.register });
 }
 
 export function useLogout() {
@@ -40,6 +23,7 @@ export function useLogout() {
     mutationFn: authApi.logout,
 
     onSuccess: async () => {
+      useSessionStore.getState().setUser(null);
       queryClient.clear();
 
     }

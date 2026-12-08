@@ -7,7 +7,7 @@ declare module "fastify" {
   }
 
   interface FastifyContextConfig {
-    public?: boolean
+    public?: boolean;
   }
 
   interface FastifyRequest {

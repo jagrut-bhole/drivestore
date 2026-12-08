@@ -4,10 +4,7 @@ import { hashToken } from "@/common/utils/crypto";
 import { sendError } from "@/common/utils/responseHandler";
 import { prisma } from "@/lib/prisma";
 
-export async function authenticate(
-  request: FastifyRequest,
-  reply: FastifyReply,
-) {
+export async function authenticate(request: FastifyRequest, reply: FastifyReply) {
   try {
     const token = request.cookies[SESSION_COOKIE_NAME];
 
@@ -48,10 +45,6 @@ export async function authenticate(
     };
   } catch (error: unknown) {
     request.log.error(error);
-    return sendError(
-      reply,
-      401,
-      "Unauthorized. Invalid or expired access token",
-    );
+    return sendError(reply, 401, "Unauthorized. Invalid or expired access token");
   }
 }

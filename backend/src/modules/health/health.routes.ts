@@ -18,7 +18,6 @@ const healthRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
               uptime: { type: "number" },
               version: { type: "string" },
               environment: { type: "string" },
-              
             },
           },
         },

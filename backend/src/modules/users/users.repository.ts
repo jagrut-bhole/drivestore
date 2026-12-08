@@ -45,6 +45,16 @@ export const userRepository = {
             updatedAt: true,
           },
         },
+        projects: {
+          where: {
+            userId,
+          },
+          select: {
+            id: true,
+            name: true,
+            createdAt: true,
+          },
+        },
       },
     });
   },
@@ -108,9 +118,74 @@ export const userRepository = {
   },
 
   deleteAccount: async (userId: string) => {
-    return prisma.user.delete({
+    return prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: {
+          id: userId,
+        },
+        data: {
+          status: "DELETED",
+        },
+      });
+
+      await tx.project.deleteMany({
+        where: {
+          userId,
+        },
+      });
+
+      await tx.session.deleteMany({
+        where: {
+          userId,
+        },
+      });
+
+      await tx.driveAccount.deleteMany({
+        where: {
+          userId,
+        },
+      });
+    });
+  },
+
+  findDriveByUserId: async (userId: string) => {
+    return prisma.driveAccount.findFirst({
       where: {
-        id: userId,
+        userId: userId,
+      },
+      select: {
+        id: true,
+        refreshTokenEnc: true,
+      },
+    });
+  },
+
+  activeSession: async (tokenHash: string) => {
+    return prisma.session.findMany({
+      where: {
+        tokenHash,
+        revokedAt: null,
+      },
+      select: {
+        id: true,
+        createdAt: true,
+        ipAddress: true,
+        lastActivityAt: true,
+        expiresAt: true,
+        userAgent: true,
+      },
+    });
+  },
+
+  deleteSession: async (tokenHash: string) => {
+    const now = new Date();
+
+    return prisma.session.update({
+      where: {
+        tokenHash,
+      },
+      data: {
+        revokedAt: now,
       },
     });
   },

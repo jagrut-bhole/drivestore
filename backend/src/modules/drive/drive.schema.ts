@@ -13,11 +13,12 @@ export const driveDetailsUpsertSchema = z.object({
   googleEmail: z.email(),
   refreshToken: z.string().min(1),
   scopes: z.array(z.enum(DRIVE_SCOPES)),
-  folderId: z.string().min(1),
   quotaUsed: z.bigint().nullable(),
   quotaTotal: z.bigint().nullable(),
   status: z.enum(DriveAccountStatus),
 });
+
+export const driveConnectQuerySchema = z.object({ reconnect: z.uuid().optional() });
 
 export const driveIdParamsSchema = z.object({
   driveId: z.uuid(),

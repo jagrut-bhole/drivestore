@@ -1,47 +1,44 @@
 import { driveRepositery } from "./drive.repositery";
 import { DRIVE_SCOPES, makeOAuthCLient } from "@/lib/google";
-import {
-  verifyState,
-  googleDecrypt,
-  googleEncrypt,
-  signState,
-} from "@/common/utils/crypto";
+import { verifyState, googleDecrypt, googleEncrypt, signState } from "@/common/utils/crypto";
 import type { DriveCallbackInput } from "./drive.types";
 import { env } from "@/config/env";
 import { google } from "googleapis";
 import { DriveAccountStatus } from "@/generated/prisma/enums";
-import { AppError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from "@/common/errors";
-import { ExternalServiceError } from "@/common/errors/ExternalServiceError";
-import { InternalServerError } from "@/common/errors/InternalServerError";
+import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from "@/common/errors";
 
 export const driveService = {
-  driveConnection: async (userId: string) => {
-    const existingAccounts = await driveRepositery.countConnectedDriveAccounts(userId);
-
-    if (existingAccounts) {
-      throw new Error("LIMIT_REACHED");
-    } else {
-      const authorizationUrl = makeOAuthCLient().generateAuthUrl({
-        access_type: "offline",
-        prompt: "consent",
-        scope: DRIVE_SCOPES,
-        state: signState(userId),
-      });
-
-      return authorizationUrl;
+  driveConnection: async (userId: string, reconnect?: string) => {
+    const account = reconnect
+      ? await driveRepositery.findOwnedDriveAccount(userId, reconnect)
+      : null;
+    if (reconnect && !account) throw new NotFoundError("Drive account not found");
+    if (
+      (!account || account.status === "DISCONNECT") &&
+      (await driveRepositery.countConnectedDriveAccounts(userId)) >= env.MAX_DRIVE_ACCOUNTS
+    ) {
+      throw new ConflictError("Drive account limit reached");
     }
+
+    return makeOAuthCLient().generateAuthUrl({
+      access_type: "offline",
+      prompt: "consent",
+      scope: DRIVE_SCOPES,
+      state: signState(userId, reconnect),
+      login_hint: account?.googleEmail,
+    });
   },
 
   driveCallback: async (data: DriveCallbackInput) => {
     const state = verifyState(data.state);
 
-    if (!state) throw new UnauthorizedError("Invalid State");
+    if (!state) throw new UnauthorizedError("Invalid or expired OAuth state");
 
     const client = makeOAuthCLient();
 
     const { tokens } = await client.getToken(data.code);
 
-    if (!tokens.refresh_token) throw new UnauthorizedError("");
+    if (!tokens.refresh_token) throw new UnauthorizedError("Google did not return a refresh token");
 
     const scopes = tokens.scope?.split(" ") ?? [];
 
@@ -68,10 +65,12 @@ export const driveService = {
 
     const { sub, email } = payload;
 
-    const owner = await driveRepositery.findByGoogleSub(sub);
-
-    if (owner && owner.userId !== state.userId)
-      throw new ConflictError("Drive account is already associated with another user.");
+    if (state.reconnect) {
+      const account = await driveRepositery.findOwnedDriveAccount(state.userId, state.reconnect);
+      if (account?.googleSub !== sub) {
+        throw new ConflictError("Reconnect with the original Google account");
+      }
+    }
 
     client.setCredentials(tokens);
 
@@ -79,22 +78,6 @@ export const driveService = {
       version: "v3",
       auth: client,
     });
-
-    const { data: folder } = await drive.files.create({
-      requestBody: {
-        name: "DriveStore",
-        description: "DriveStore created by UNBUILD STUDIO: JAX",
-        mimeType: "application/vnd.google-apps.folder",
-        appProperties: {
-          drivestore: "root",
-        },
-      },
-      fields: "id",
-    });
-
-    if (!folder.id) {
-      throw new ExternalServiceError("Google Drive API or external service operation failed.");
-    }
 
     const refreshTokenEnc = googleEncrypt(tokens.refresh_token);
 
@@ -107,30 +90,25 @@ export const driveService = {
     const quotaTotal = quota?.limit ? BigInt(quota.limit) : null;
     const quotaUsed = quota?.usage ? BigInt(quota.usage) : null;
 
-    try {
-      return await driveRepositery.driveDetailsUpsert({
+    return driveRepositery.driveDetailsUpsert(
+      {
         userId: state.userId,
         googleSub: sub,
         googleEmail: email,
         refreshToken: refreshTokenEnc,
         scopes,
-        folderId: folder.id,
 
         quotaUsed,
         quotaTotal,
 
         status: DriveAccountStatus.ACTIVE,
-      });
-    } catch (error) {
-      throw new InternalServerError("Unable to create Drive Entry");
-    }
+      },
+      env.MAX_DRIVE_ACCOUNTS,
+    );
   },
 
   getDriveAccount: async (userId: string, driveId: string) => {
-    const account = await driveRepositery.findOwnedDriveAccount(
-      userId,
-      driveId,
-    );
+    const account = await driveRepositery.findOwnedDriveAccount(userId, driveId);
 
     if (!account || account.status === DriveAccountStatus.DISCONNECT) {
       return {
@@ -144,14 +122,9 @@ export const driveService = {
     let quotaUsed = account.quotaUsed;
     let lastCheckedAt = account.lastCheckedAt;
 
-    const shouldRefresh =
-      !lastCheckedAt || Date.now() - lastCheckedAt.getTime() > 5 * 60 * 1000;
+    const shouldRefresh = !lastCheckedAt || Date.now() - lastCheckedAt.getTime() > 5 * 60 * 1000;
 
-    if (
-      account.status === DriveAccountStatus.ACTIVE &&
-      account.refreshTokenEnc &&
-      shouldRefresh
-    ) {
+    if (account.status === DriveAccountStatus.ACTIVE && account.refreshTokenEnc && shouldRefresh) {
       try {
         const client = makeOAuthCLient();
 
@@ -190,13 +163,10 @@ export const driveService = {
 
     const used = quotaUsed ?? 0n;
 
-    const remaining =
-      quotaTotal !== null ? (quotaTotal > used ? quotaTotal - used : 0n) : null;
+    const remaining = quotaTotal !== null ? (quotaTotal > used ? quotaTotal - used : 0n) : null;
 
     const percentage =
-      quotaTotal && quotaTotal > 0n
-        ? Number((used * 10000n) / quotaTotal) / 100
-        : null;
+      quotaTotal && quotaTotal > 0n ? Number((used * 10000n) / quotaTotal) / 100 : null;
 
     return {
       connected: true,
@@ -217,14 +187,13 @@ export const driveService = {
   },
 
   disconnectDriveAccount: async (userId: string, driveId: string) => {
-    const account = await driveRepositery.findOwnedDriveAccount(
-      userId,
-      driveId,
-    );
-    
+    const account = await driveRepositery.findOwnedDriveAccount(userId, driveId);
+
     if (!account || account.status === DriveAccountStatus.DISCONNECT) {
       throw new NotFoundError("Drive Account not found!!");
     }
+
+    await driveRepositery.disconnectDriveAccount(userId, driveId);
 
     if (account.refreshTokenEnc) {
       try {
@@ -235,8 +204,6 @@ export const driveService = {
         console.log("Error: ", error);
       }
     }
-
-    await driveRepositery.disconnectDriveAccount(userId, driveId);
 
     return {
       disconnected: true,

@@ -6,7 +6,7 @@ import { ERROR_CODES } from "../errors/errorCode";
 export function validateData<T extends z.ZodType>(
   schema: T,
   data: unknown,
-  reply: FastifyReply
+  reply: FastifyReply,
 ): z.infer<T> | null {
   const validation = schema.safeParse(data);
 
@@ -17,5 +17,4 @@ export function validateData<T extends z.ZodType>(
   }
 
   return validation.data;
-
 }

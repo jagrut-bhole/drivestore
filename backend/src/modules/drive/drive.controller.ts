@@ -3,38 +3,22 @@ import { sendError, sendSuccess } from "@/common/utils/responseHandler";
 import { validateData } from "@/common/utils/validateData";
 import { driveService } from "./drive.service";
 import type { DriveCallbackInput, DriveIdParams } from "./drive.types";
-import { driveCallbackSchema, driveIdParamsSchema } from "./drive.schema";
+import { driveCallbackSchema, driveConnectQuerySchema, driveIdParamsSchema } from "./drive.schema";
+import { AppError } from "@/common/errors/AppError";
 import { env } from "@/config/env";
 
-export async function driveConnect(
-  request: FastifyRequest,
-  reply: FastifyReply,
-) {
+export async function driveConnect(request: FastifyRequest, reply: FastifyReply) {
   const userId = request.auth?.id;
 
   if (!userId) {
-    return sendError(reply, 404, "Unauthorized");
+    return sendError(reply, 401, "Unauthorized");
   }
 
-  try {
-    const result = await driveService.driveConnection(userId);
-
-    console.log("Authorization URL:", result);
-
-    return sendSuccess(
-      reply,
-      201,
-      "Authorization URL generated successfully!!",
-      { url: result },
-    );
-  } catch (error: unknown) {
-    request.log.error(error);
-    if (error instanceof Error) {
-      if (error.message === "LIMIT_REACHED") {
-        return sendError(reply, 409, "Account limit reached!!");
-      }
-    }
-  }
+  const query = validateData(driveConnectQuerySchema, request.query, reply);
+  if (!query) return;
+  const url = await driveService.driveConnection(userId, query.reconnect);
+  reply.header("Cache-Control", "no-store");
+  return sendSuccess(reply, 200, "Authorization URL generated", { url });
 }
 
 export async function driveCallback(
@@ -43,53 +27,32 @@ export async function driveCallback(
   }>,
   reply: FastifyReply,
 ) {
+  reply.header("Cache-Control", "no-store");
+  reply.header("Referrer-Policy", "no-referrer");
   if (request.query.error) {
     return redirectDriveError(reply, "Google Drive permission was not granted");
   }
 
-  const data = validateData(driveCallbackSchema, request.query, reply);
-
-  if (!data) return;
+  const parsed = driveCallbackSchema.safeParse(request.query);
+  if (!parsed.success) return redirectDriveError(reply, "Invalid Google Drive callback");
 
   try {
-    const result = await driveService.driveCallback({
-      code: data.code,
-      state: data.state,
-    });
+    await driveService.driveCallback(parsed.data);
 
-    return reply.redirect(
-      `${env.CLIENT_URL}/dashboard?drive=connected&account=${encodeURIComponent(result.googleEmail)}`,
-    );
+    return reply.redirect(new URL("/dashboard?drive=connected", env.CLIENT_URL).toString());
   } catch (error) {
-    request.log.error(error);
-
-    if (error instanceof Error) {
-      switch (error.message) {
-        case "INVALID_STATE":
-          return redirectDriveError(reply, "Invalid or expired OAuth state");
-
-        case "NO_REFRESH_TOKEN":
-          return redirectDriveError(reply, "Unable to obtain refresh token");
-
-        case "DRIVE_SCOPE_NOT_GRANTED":
-          return redirectDriveError(reply, "Google Drive permission was not granted");
-
-        case "DRIVE_LINKED_TO_ANOTHER_USER":
-          return redirectDriveError(reply, "This Google Drive account is already linked to another user");
-
-        default:
-          break;
-      }
-    }
+    if (error instanceof AppError) return redirectDriveError(reply, error.message);
+    request.log.error("Google Drive OAuth callback failed");
 
     return redirectDriveError(reply, "Unable to connect Google Drive");
   }
 }
 
 function redirectDriveError(reply: FastifyReply, message: string) {
-  return reply.redirect(
-    `${env.CLIENT_URL}/dashboard?drive=error&message=${encodeURIComponent(message)}`,
-  );
+  const url = new URL("/dashboard", env.CLIENT_URL);
+  url.searchParams.set("drive", "error");
+  url.searchParams.set("message", message);
+  return reply.redirect(url.toString());
 }
 
 export async function getDriveAccount(
@@ -111,18 +74,14 @@ export async function getDriveAccount(
   try {
     const result = await driveService.getDriveAccount(userId, params.driveId);
 
-    return sendSuccess(
-      reply,
-      200,
-      "Account Details fetched successfully",
-      result,
-    );
+    return sendSuccess(reply, 200, "Account Details fetched successfully", result);
   } catch (error) {
     request.log.error(error);
 
     if (error instanceof Error && error.message === "DRIVE_ACCOUNT_NOT_FOUND") {
       return sendError(reply, 404, "Drive Account no found");
     }
+    throw error;
   }
 }
 
@@ -143,21 +102,14 @@ export async function driveAccountDelete(
   if (!params) return;
 
   try {
-    const result = await driveService.disconnectDriveAccount(
-      userId,
-      params.driveId,
-    );
+    const result = await driveService.disconnectDriveAccount(userId, params.driveId);
 
-    return sendSuccess(
-      reply,
-      200,
-      "Google Drive disconnected successfully",
-      result,
-    );
+    return sendSuccess(reply, 200, "Google Drive disconnected successfully", result);
   } catch (error: unknown) {
     console.error(error);
     if (error instanceof Error && error.message === "DRIVE_ACCOUNT_NOT_FOUND") {
       return sendError(reply, 404, "Drive account not found");
     }
+    throw error;
   }
 }

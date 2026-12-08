@@ -24,8 +24,7 @@ model User {
   accounts Account[]
   session  Session[]
 
-  apiKeys       ApiKeys[]
-  bucket        Bucket[]
+  projects      Project[]
   driveAccounts DriveAccount[]
 
   @@index([status])
@@ -108,11 +107,8 @@ enum VerificationType {
 model ApiKeys {
   id String @id @default(uuid()) @db.Uuid
 
-  userId String @db.Uuid
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  bucketId String?  @db.Uuid
-  bucket   Bucket? @relation(fields: [bucketId], references: [id], onDelete: SetNull)
+  projectId String  @db.Uuid
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   name      String
   keyPrefix String @unique
@@ -122,14 +118,15 @@ model ApiKeys {
 
   isActive   Boolean   @default(true)
   lastUsedAt DateTime?
-  revokedAt DateTime?
-  expiresAt DateTime?
+  revokedAt  DateTime?
+  expiresAt  DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([userId])
-  @@index([bucketId])
+  usage UsageHourly[]
+
+  @@index([projectId])
   @@index([expiresAt])
   @@map("apiKeys")
 }
@@ -140,30 +137,62 @@ enum ApiKeyPermission {
   DELETE
 }
 
-model Bucket {
+model Project {
   id String @id @default(uuid()) @db.Uuid
 
   userId String @db.Uuid
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  driveAccountId String       @db.Uuid
-  driveAccount   DriveAccount @relation(fields: [driveAccountId], references: [id])
+  name String
 
-  name          String
-  driveFolderId String
-  createdAt     DateTime @default(now())
+  allowedOrigins String[] @default([])
+  maxUploadBytes BigInt?
+  deletedAt     DateTime?
 
-  objects StoredObject[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  description         String?
+  allowedContentTypes String[] @default([])
+  allowOverwrite      Boolean  @default(true)
+  storageLimitBytes   BigInt?
+  rateLimitPerMinute  Int?
+  usedBytes           BigInt   @default(0)  // updated on commit and delete
+  objectCount         Int      @default(0)
+
+  drives  ProjectDrive[]
   apiKeys ApiKeys[]
+  objects StoredObject[]
+  usage   UsageHourly[]
 
   @@unique([userId, name])
+  @@index([userId])
+  @@map("projects")
+}
+
+model ProjectDrive {
+  id String @id @default(uuid()) @db.Uuid
+
+  projectId String  @db.Uuid
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  driveAccountId String       @db.Uuid
+  driveAccount   DriveAccount @relation(fields: [driveAccountId], references: [id], onDelete: Restrict)
+
+  rootFolderId String
+
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, driveAccountId])
+  @@index([driveAccountId])
+  @@map("projectDrives")
 }
 
 model StoredObject {
   id String @id @default(uuid()) @db.Uuid
 
-  bucketId String @db.Uuid
-  bucket   Bucket @relation(fields: [bucketId], references: [id], onDelete: Cascade)
+  projectId String  @db.Uuid
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   key         String
   size        BigInt       @default(0)
@@ -178,7 +207,8 @@ model StoredObject {
   chunks ObjectChunk[]
   upload UploadSession?
 
-  @@unique([bucketId, key])
+  @@unique([projectId, key])
+  @@index([projectId])
   @@map("storedObject")
 }
 
@@ -192,20 +222,20 @@ enum ObjectStatus {
 }
 
 model ObjectChunk {
-  id             String       @id @default(cuid())
-  
-  objectId       String       @db.Uuid
-  object         StoredObject @relation(fields: [objectId], references: [id], onDelete: Cascade)
-  
-  index          Int // MVP: always 0
-  
-  driveAccountId String @db.Uuid
+  id String @id @default(cuid())
+
+  objectId String       @db.Uuid
+  object   StoredObject @relation(fields: [objectId], references: [id], onDelete: Cascade)
+
+  index Int // MVP: always 0
+
+  driveAccountId String       @db.Uuid
   driveAccount   DriveAccount @relation(fields: [driveAccountId], references: [id])
-  
-  driveFileId    String
-  size           BigInt
-  md5            String?
-  status         ChunkStatus  @default(PENDING)
+
+  driveFileId String
+  size        BigInt
+  md5         String?
+  status      ChunkStatus @default(PENDING)
 
   @@unique([objectId, index])
   @@index([driveFileId])
@@ -233,22 +263,23 @@ model DriveAccount {
   userId String @db.Uuid
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  provider    String @default("google")
   googleSub   String // Google's stable user id
   googleEmail String
 
   refreshTokenEnc String?
   scopes          String[]
   status          DriveAccountStatus @default(ACTIVE)
-  rootFolderId    String? // DriveFolders folder from user Drives
-  quotaTotal      BigInt?
-  quotaUsed       BigInt?
-  lastCheckedAt   DateTime?
+
+  quotaTotal    BigInt?
+  quotaUsed     BigInt?
+  lastCheckedAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  buckets Bucket[]
-  chunks  ObjectChunk[]
+  projectDrives ProjectDrive[]
+  chunks        ObjectChunk[]
 
   @@unique([userId, googleSub])
   @@index([userId])
@@ -259,4 +290,24 @@ enum DriveAccountStatus {
   ACTIVE
   NEEDS_RECONNECT
   DISCONNECT
+}
+
+model UsageHourly {
+  projectId String  @db.Uuid
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  keyId String  @db.Uuid
+  key   ApiKeys @relation(fields: [keyId], references: [id], onDelete: Cascade)
+
+  hour     DateTime
+  requests Int      @default(0)
+  ok       Int      @default(0)
+  err4xx   Int      @default(0)
+  err5xx   Int      @default(0)
+  bytesIn  BigInt   @default(0)
+  bytesOut BigInt   @default(0)
+
+  @@id([projectId, keyId, hour])
+  @@index([keyId])
+  @@map("usageHourly")
 }

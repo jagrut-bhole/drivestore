@@ -1,11 +1,9 @@
 import { z } from "zod";
-import { EMAIL_REGEX } from "../auth/auth.constants";
+import { EMAIL_REGEX } from "./users.constants";
 
 export const updateProfileSchema = z
   .object({
     name: z.string().min(2).max(100).trim().optional(),
-
-    email: z.string().regex(EMAIL_REGEX).toLowerCase().trim().optional(),
 
     phone: z.string().min(10).max(15).optional(),
   })

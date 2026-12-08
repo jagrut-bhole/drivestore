@@ -8,6 +8,7 @@ import rateLimitPlugin from "./plugins/rate-limit.plugin";
 import prismaPlugin from "./plugins/prisma.plugin";
 
 import { registerSwagger } from "./common/swagger/swagger";
+import { commonSwaggerSchemas } from "./common/swagger/swagger.schema";
 import { registerErrorHandler } from "./common/errors/errorHandler";
 import { env } from "./config/env";
 
@@ -35,13 +36,12 @@ export async function buildServer() {
   if (env.NODE_ENV === "development") {
     fastify.addHook("onRequest", async (request) => {
       console.log("Incoming Request:", request.method, request.url);
-      console.log(
-        `Final URL: ${request.protocol}://${request.hostname}${request.url}`,
-      );
+      console.log(`Final URL: ${request.protocol}://${request.hostname}${request.url}`);
     });
   }
 
   // Swagger Docs
+  fastify.addSchema(commonSwaggerSchemas);
   if (env.NODE_ENV !== "production") {
     await registerSwagger(fastify);
   }

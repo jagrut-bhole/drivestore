@@ -32,6 +32,27 @@ export const loginInputSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginInputSchema>;
 
+export const verifyEmailInputSchema = z.object({
+  token: z.string().regex(/^[a-f0-9]{64}$/),
+});
+
+export const resendVerificationInputSchema = loginInputSchema.pick({ email: true });
+
+export const forgotPasswordInput = resendVerificationInputSchema;
+
+const newPassword = z
+  .string()
+  .min(12, "Password must contain at least 12 characters")
+  .refine((password) => Buffer.byteLength(password, "utf8") <= 72, {
+    message: "Password cannot exceed 72 UTF-8 bytes",
+  });
+
+export const resetPasswordInput = verifyEmailInputSchema.extend({ newPassword });
+export const changePasswordInput = z.object({
+  currentPassword: loginInputSchema.shape.password,
+  newPassword,
+});
+
 // Swagger API Schema!!
 
 export const userSchema = {
@@ -62,14 +83,7 @@ export const userSchema = {
       format: "date-time",
     },
   },
-  required: [
-    "id",
-    "name",
-    "email",
-    "emailVerified",
-    "status",
-    "createdAt",
-  ],
+  required: ["id", "name", "email", "emailVerified", "status", "createdAt"],
 };
 
 export const sessionSchema = {
